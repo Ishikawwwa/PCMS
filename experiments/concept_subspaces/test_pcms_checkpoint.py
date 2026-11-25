@@ -5,7 +5,23 @@ import sys
 from types import ModuleType, SimpleNamespace
 
 from .lab_trace import LabTrace
-from .pcms_travel import run_pcms
+from .pcms_travel import action_progress, run_pcms
+
+
+def test_progress_flags_no_op_repeats_without_treating_revisions_as_repeats():
+    def call(option, changed):
+        return {"action": "Apply", "parameters": {"option": option}, "observation": f"Applied {option}",
+                "changed_state": changed}
+
+    first, revised = call("old", True), call("new", True)
+    repeated = call("old", False)
+    progress = action_progress([first, call("other", True), repeated, repeated])
+    assert progress["repeated_no_progress"] == [
+        {"action": "Apply", "parameters": {"option": "old"}, "repeats": 2}
+    ]
+    progress = action_progress([first, repeated, revised, first])
+    assert [change["parameters"]["option"] for change in progress["state_changes"]] == ["old", "new", "old"]
+    assert not progress["repeated_no_progress"]
 
 
 def worker(directory, resume):
@@ -58,7 +74,14 @@ def worker(directory, resume):
                 os._exit(23)
 
     replies = iter([["Finish", {}]] if resume else [["Search", {}], ["Select", {"option_id": "option-7"}]])
-    llm = SimpleNamespace(run=lambda *args, **kwargs: json.dumps(next(replies)))
+
+    def act(prompt, **kwargs):
+        if resume:
+            progress = json.loads(prompt)["action_progress"]
+            assert progress["state_changes"] == [{"action": "Select", "parameters": {"option_id": "option-7"}}]
+        return json.dumps(next(replies))
+
+    llm = SimpleNamespace(run=act)
     trace = InterruptedTrace(directory)
     if resume:
         trace.resume()

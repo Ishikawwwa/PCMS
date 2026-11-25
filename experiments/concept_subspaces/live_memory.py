@@ -78,6 +78,9 @@ class Evidence:
                                          or not self.subject.strip() or self.subject != self.subject.strip()):
             raise ValueError("An evidence subject must be a canonical concept name")
 
+    def matches_saved(self, saved: "Evidence") -> bool:
+        return self == saved or (saved.subject is None and replace(self, subject=None) == saved)
+
 
 def quoted_cents(amount: str, quote: str) -> int:
     match = re.fullmatch(r"\$(\d+)(?:\.(\d{2}))?", amount)
@@ -180,9 +183,12 @@ class ConceptMemory:
     def _write(self, operation, data):
         return self.complete(operation, WRITER, data, WRITE_SCHEMA)
 
+    def _unstructured_write(self, event, error):
+        raise error
+
     def observe(self, event: Evidence) -> list[Memory]:
         if event.id in self.events:
-            if self.events[event.id] != event:
+            if not event.matches_saved(self.events[event.id]):
                 raise ValueError(f"Conflicting evidence ID {event.id}")
             if self.trace:
                 self.trace.emit("evidence", "Reused committed evidence", evidence=event, journal=self.path.name)
@@ -193,7 +199,7 @@ class ConceptMemory:
         pending = None
         if self.pending_path.exists():
             pending = Evidence(**json.loads(self.pending_path.read_text(encoding="utf-8")))
-            if event != pending and not (pending.subject is None and replace(event, subject=None) == pending):
+            if not event.matches_saved(pending):
                 raise ValueError(f"Resume unresolved evidence {pending.id} before appending a later event")
         if event != pending:
             staging = self.pending_path.with_suffix(".tmp")
@@ -208,8 +214,15 @@ class ConceptMemory:
             if self.trace:
                 self.trace.emit("error", "Writer output rejected", evidence_id=event.id, error=str(error))
             data["validation_error"] = str(error)
-            output = self._write("write-repair", data)
-            records, aliases = self._extract(event, output)
+            try:
+                output = self._write("write-repair", data)
+                records, aliases = self._extract(event, output)
+            except (ValueError, TypeError, KeyError) as repair_error:
+                output = self._unstructured_write(event, repair_error)
+                records, aliases = self._extract(event, output)
+                if self.trace:
+                    self.trace.emit("memory", "Using unstructured evidence after writer repair failed",
+                                    evidence_id=event.id, error=str(repair_error))
         if self.trace:
             candidate = self.trace.emit("memory", "Validated extraction", evidence_id=event.id,
                                         memories=records, aliases=output.get("aliases", []))

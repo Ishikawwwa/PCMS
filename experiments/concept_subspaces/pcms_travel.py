@@ -17,8 +17,31 @@ constraint. Interpret at least and at most inclusively and higher and lower stri
 Select each requested new or changed arrangement with an option_id returned by a search. If the
 request keeps the base plan for a slot, leave that slot unchanged. To correct a selection, select
 another valid option for that same slot. Finish when all requested arrangements are complete.
+Use action_progress to see what changed during this turn and which repeated calls returned
+the same observation without changing the plan. Move on to an unresolved request when
+repeating a settled action would add nothing. Revise a selection when new evidence warrants it.
 Emit exactly one line in the form Action: ToolName[{"parameter":"value"}]. Use {} for no parameters.
 Do not use tool names outside the provided list."""
+
+
+def action_progress(history):
+    changes, observations, repeats = [], {}, {}
+    for entry in history:
+        if entry.get("changed_state") is None or not entry["action"] or not isinstance(entry["parameters"], dict):
+            continue
+        call = {"action": entry["action"], "parameters": entry["parameters"]}
+        signature = json.dumps(call, sort_keys=True, ensure_ascii=False)
+        observation = entry["observation"]
+        if entry["changed_state"]:
+            changes.append(call)
+            repeats.pop(signature, None)
+        elif signature in observations and observations[signature] == observation:
+            count = repeats.get(signature, {}).get("repeats", 0)
+            repeats[signature] = {**call, "repeats": count + 1}
+        else:
+            repeats.pop(signature, None)
+        observations[signature] = observation
+    return {"state_changes": changes, "repeated_no_progress": list(repeats.values())}
 
 
 def new_turn(turn, recalled):
@@ -69,7 +92,7 @@ def recover_pcms_state(timeline):
                 if changed:
                     active["state_changes"].append(tool_evidence(session["agent_id"], action, observation))
                 active["history"].append({"action": action, "parameters": pending["parameters"],
-                                          "observation": observation})
+                                          "observation": observation, "changed_state": changed})
                 active["finished"] = (action == "Finish" and pending["valid"]
                                       and not str(observation).startswith("Wrong action parameters:"))
                 active["pending"] = None
@@ -111,6 +134,7 @@ def run_pcms(sample, runtime, env, llm, directory, count, max_steps, memory_toke
         query = questions[turn]
         llm.turn = turn
         name = env.derive_traveler_name(query)
+        subject = name if name != "Traveler" else None
         session = env.build_session_id(name, turn + 2)
         active = state["active"]
         if active is None or session not in (state["environment"] or {}).get("sessions", {}):
@@ -139,7 +163,8 @@ def run_pcms(sample, runtime, env, llm, directory, count, max_steps, memory_toke
             task = {"base_traveler_query": base["query"], "base_traveler_plan": base["daily_plans"],
                     "current_traveler_query": query, "prior_traveler_memory": recalled,
                     "current_selections": before, "tools": descriptions,
-                    "recent_actions": history[-4:], "remaining_actions": max_steps - step}
+                    "recent_actions": history[-4:], "action_progress": action_progress(history),
+                    "remaining_actions": max_steps - step}
             pending = active["pending"]
             if pending is None:
                 raw = llm.run(json.dumps(task, ensure_ascii=False), system_prompt=ROLE)
@@ -161,8 +186,9 @@ def run_pcms(sample, runtime, env, llm, directory, count, max_steps, memory_toke
                     finished = action == "Finish"
                 except TypeError as error:
                     observation = f"Wrong action parameters: {error}"
-            record = {"action": action, "parameters": params, "observation": observation}
-            if runtime.env.get_itinerary(session) != before:
+            changed = runtime.env.get_itinerary(session) != before
+            record = {"action": action, "parameters": params, "observation": observation, "changed_state": changed}
+            if changed:
                 state_changes.append(tool_evidence(name, action, observation))
             history.append(record)
             active.update(pending=None, finished=finished)
@@ -180,11 +206,11 @@ def run_pcms(sample, runtime, env, llm, directory, count, max_steps, memory_toke
             append_json(directory / "progress.jsonl", {"traveler": turn, "active": results})
             trace.emit("run", "PCMS traveler turn ended", condition="pcms", turn=turn, active=results)
         if turn + 1 < len(questions):
-            memory.observe(Evidence(f"traveler-{turn}", "user", query))
+            memory.observe(Evidence(f"traveler-{turn}", "user", query, subject=subject))
             if state_changes:
                 evidence_id = f"tool-output-{turn}"
                 if evidence_id not in memory.events:
-                    memory.observe(Evidence(evidence_id, "tool", "\n".join(state_changes), subject=name))
+                    memory.observe(Evidence(evidence_id, "tool", "\n".join(state_changes), subject=subject))
         state["active"] = None
         save()
     return results

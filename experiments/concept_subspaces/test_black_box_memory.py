@@ -1,7 +1,38 @@
+import json
+
 import pytest
 
 from .black_box_memory import BlackBoxMemory
+from .lab_trace import LabTrace
 from .live_memory import Evidence
+
+
+def test_failed_repair_preserves_original_request_and_allows_next_write(tmp_path):
+    calls = []
+
+    def complete(operation, system, data, schema):
+        calls.append(operation)
+        if data["source_kind"] == "user":
+            assert data["evidence_subject"] == "Marge"
+            return {"records": [{"span": 999}]}
+        return {"records": [{"span": 0, "concepts": ["Marge Hotel", "Hazel Hotel"], "subject": "Hazel",
+                             "table": "Accommodation", "row": "selection", "status": "confirmed"}]}
+
+    path = tmp_path / "memory.jsonl"
+    trace = LabTrace(tmp_path)
+    memory = BlackBoxMemory(path, complete, len, trace)
+    request = Evidence("request", "user", "I am Marge. I need a better room than Hazel's.", subject="Marge")
+    records = memory.observe(request)
+    assert calls == ["write", "write-repair"]
+    assert [r.text for r in records] == ["I am Marge.", "I need a better room than Hazel's."]
+    assert all(r.concepts == ("Marge",) and r.table is None for r in records)
+    assert "Using unstructured evidence after writer repair failed" in trace.timeline.read_text(encoding="utf-8")
+    assert json.loads(path.read_bytes().splitlines()[0])["extraction"]["unstructured_fallback"]
+    restored = BlackBoxMemory(path, complete, len)
+    assert not restored.pending_path.exists()
+    assert restored.observe(request) == records
+    restored.observe(Evidence("selection", "tool", "Marge selected room 18.", subject="Marge"))
+    assert restored.snapshot().rows["Accommodation"]['["Marge","selection"]'].subject == "Marge"
 
 
 def test_trusted_observation_subject_overrides_shared_topic_from_writer(tmp_path):

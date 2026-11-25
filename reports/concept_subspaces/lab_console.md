@@ -46,3 +46,21 @@ New travel runs use the same memory interface for raw user text and tool outputs
 ## Input files
 
 The shopping launch uses `tmp/concept-subspaces-shopping-release.jsonl` from the pinned [MemoryArena shopping release](https://huggingface.co/datasets/ZexueHe/memoryarena/resolve/da1a37c8b19280e18627ca01cf368195a5e1d92e/bundled_shopping/data.jsonl). The paired launch uses the existing pinned `data/hidden/memoryarena_travel.jsonl`, the author checkout in `external/MAGE`, and `tmp/concept-subspaces-travel-train.csv` from the [TravelPlanner release](https://huggingface.co/datasets/osunlp/TravelPlanner/resolve/8736504/train.csv). The travel confirmation diagnostic uses in-repository development fixtures.
+
+## Holdout audit for the PCMS–MAGE comparison
+
+The pinned Travel Planning split contains 180 holdout groups in 30 base-template families. The local Travel lab history already contains worker traces for ten of those groups: 1, 2, 3, 5, 7, 8, 9, 10, 11, and 12. Some were revisited during PCMS development. Excluding each group’s entire base-template family leaves **120 candidate holdout groups in 20 families**. This count uses the local run artifacts available on November 25, 2026. Recheck exposure before freezing the evaluation list.
+
+Declare fully solved group rate as the primary endpoint for the end-to-end comparison. Run the frozen PCMS system and the released MAGE implementation on identical groups with the same LLM and provider route, benchmark inputs, tool environment, and scorer. Each system can use its own actor, prompts, memory operations, and retry policy. The target is at least a five percentage point paired improvement in group success, lower mean billed cost per group, and comparable execution time. Report average group progress, total inference tokens, and uncertainty on paired differences across base-template families. The published aggregate is a reference. The local run history currently contains no completed matched holdout pairs.
+
+Use the 40-step configuration from MAGE's pinned `benchmark/run.sh` and preserve its verification and replay behavior. MAGE's verification retry resets its step counter and backtracking can replay earlier work. Document the execution policy for each arm. Include all billed inference calls in the cost calculation, including retries and Jev, and flag unknown usage. Measure active elapsed time per group under matched concurrency, including provider waits and retries. Exclude manual pauses and time waiting for a worker slot. Report mean and tail latency, and declare the acceptable runtime margin before the holdout run.
+
+The released Travel Planning command sets answer-based judge retries to zero. The local MAGE adapter also leaves that judge disabled and passes reference itineraries only to scoring, after each arm finishes.
+
+To generate the paired report from a completed run:
+
+```powershell
+uv run --no-sync python -m experiments.concept_subspaces.compare_travel runs/<run-id>
+```
+
+The report requires a score from both methods for every planned group. It reports observed token totals across attempts and flags missing usage rather than estimating it.

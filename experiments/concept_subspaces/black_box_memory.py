@@ -64,6 +64,11 @@ Preserve relevant names, qualifiers, values, units, and uncertainty. Keep confli
 Use evidence only. Cite the IDs supporting each fact. Prefer decision-critical facts to background."""
 
 
+def source_spans(kind, text):
+    parts = text.splitlines() if kind == "tool" else re.split(r"(?<=[.!?])\s+(?=[A-Z])|\r?\n+", text)
+    return [part.strip() for part in parts if part.strip()]
+
+
 class BlackBoxMemory(ConceptMemory):
     """Write evidence and recall relevant context without task-specific inputs."""
 
@@ -86,9 +91,7 @@ class BlackBoxMemory(ConceptMemory):
     def _write(self, operation, data):
         event = data["event"]
         evidence_subject = event.get("subject")
-        parts = (event["text"].splitlines() if event["kind"] == "tool"
-                 else re.split(r"(?<=[.!?])\s+(?=[A-Z])|\r?\n+", event["text"]))
-        spans = [part.strip() for part in parts if part.strip()]
+        spans = source_spans(event["kind"], event["text"])
         records = []
         families = {owner: sorted({record.constraint_family for record in rows.values()
                                    if record.constraint_family})
@@ -166,6 +169,14 @@ class BlackBoxMemory(ConceptMemory):
                                 "table": table, "row": row, "subject": subject, "constraint_family": family,
                                 "source_order": index if event["kind"] == "tool" and family is None else None})
         return {"memories": records}
+
+    def _unstructured_write(self, event, error):
+        concepts = [event.subject or "Unstructured evidence"]
+        status = "proposed" if event.kind == "action" else "confirmed"
+        return {"unstructured_fallback": True, "memories": [
+            {"quote": span, "concepts": concepts, "status": status, "table": None, "row": None}
+            for span in source_spans(event.kind, event.text)
+        ]}
 
     def recall(self, query: str, *, token_limit: int, through: int | None = None) -> dict:
         snapshot = self.snapshot(through)
