@@ -9,6 +9,7 @@ from constraint_memory.polza import ProviderError
 
 from .lab_server import Runs, event_batch
 from .lab_trace import LabPolzaClient, LabStopped, LabTrace, atomic_json, read_json
+from .run_travel_benchmark import summarize
 
 
 def wait_for_state(path, status, operation):
@@ -96,27 +97,29 @@ def test_trace_correlates_actual_model_payload_response_and_usage(tmp_path):
     assert "pza_demo_secret" not in raw
 
 
-def test_interrupted_stream_retry_keeps_failed_attempt_and_separate_request(tmp_path):
+def test_interrupted_stream_retries_reset_for_every_completion(tmp_path, monkeypatch):
+    monkeypatch.setattr("experiments.concept_subspaces.lab_trace.time.sleep", lambda delay: None)
     trace = LabTrace(tmp_path)
     attempts = []
 
     def transport(method, path, payload):
         attempts.append(payload)
-        if len(attempts) == 1:
-            raise ProviderError("Polza completion stream failed (truncated)", request_sent=True, request_id="lost")
+        if len(attempts) % 4:
+            raise ProviderError("Polza completion stream failed (read_failed)", request_sent=True, request_id="lost")
         return {"id": "new", "model": "qwen/qwen3.6-27b", "choices": [{"message": {"content": "OK"}}],
                 "usage": {"prompt_tokens": 8, "completion_tokens": 2}}
 
     with LabPolzaClient(trace=trace, api_key="pza_demo_secret", transport=transport,
-                        interrupted_stream_retries=1, max_total_tokens=math.inf, max_cost_rub=None) as client:
-        response = client.complete([{"role": "user", "content": "visible prompt"}])
-        assert response["id"] == "new"
-        assert [record["request_status"] for record in client.records] == ["failed", "completed"]
+                        transient_retries=3, max_total_tokens=math.inf, max_cost_rub=None) as client:
+        for prompt in ("first prompt", "second prompt"):
+            assert client.complete([{"role": "user", "content": prompt}])["id"] == "new"
+        assert [record["request_status"] for record in client.records] == (["failed"] * 3 + ["completed"]) * 2
         assert client.records[0]["billing_status"] == "unknown_after_failed_request"
-    assert attempts[0] == attempts[1]
+    assert attempts == [attempts[0]] * 4 + [attempts[4]] * 4
     rows = list(map(json.loads, trace.timeline.read_text(encoding="utf-8").splitlines()))
-    assert len([row for row in rows if row["kind"] == "prompt"]) == 2
-    assert any(row["title"] == "Retrying interrupted model request" for row in rows)
+    assert len([row for row in rows if row["kind"] == "prompt"]) == 8
+    assert [row["data"]["delay_seconds"] for row in rows
+            if row["title"] == "Retrying transient Polza failure"] == [10, 20, 40] * 2
 
 
 def test_transient_retries_keep_unknown_usage_and_retry_same_request(tmp_path, monkeypatch):
@@ -138,6 +141,40 @@ def test_transient_retries_keep_unknown_usage_and_retry_same_request(tmp_path, m
         assert [record["request_status"] for record in client.records] == ["failed", "failed", "completed"]
         assert all(record["cost_rub"] is None for record in client.records[:2])
     assert attempts[0] == attempts[1] == attempts[2]
+
+
+@pytest.mark.parametrize(("status", "expected_attempts"), [(503, 4), (499, 4), (401, 1)])
+def test_jev_retries_transient_failures_and_propagates_exhaustion(tmp_path, monkeypatch, status, expected_attempts):
+    monkeypatch.setattr("experiments.concept_subspaces.lab_trace.time.sleep", lambda delay: None)
+    attempts = []
+    payload = {"model": "typesafe/jev", "state": {}, "questions": {}}
+
+    def transport(method, path, body):
+        attempts.append((method, path, body))
+        raise ProviderError(f"Polza returned HTTP {status} for /api/v1/systemone")
+
+    with LabPolzaClient(trace=LabTrace(tmp_path), api_key="pza_demo_secret", transport=transport,
+                        transient_retries=3) as client:
+        with pytest.raises(ProviderError, match=f"HTTP {status}"):
+            client.system_one(payload)
+        assert [row["request_status"] for row in client.records] == ["failed"] * expected_attempts
+    assert attempts == [("POST", "/systemone", payload)] * expected_attempts
+
+
+def test_provider_failure_counts_usage_but_does_not_count_as_an_accuracy_loss():
+    rows = {
+        1: {"status": "complete", "travelers": 2,
+            "pcms": {"task_success": True, "sub_successes": [1, 1]}},
+        2: {"status": "failed", "failure_kind": "provider", "travelers": 3,
+            "pcms": {"usage": {"requests": 4, "failed": 4, "unknown_cost": 4}}},
+    }
+    partitions = {"all": [1, 2], "dev": [1, 2], "validation": [], "holdout": []}
+    all_groups = summarize(rows, partitions, ["pcms"])["all"]
+    assert (all_groups["planned"], all_groups["paired"], all_groups["provider_unscored"]) == (2, 1, 1)
+    arm = all_groups["arms"]["pcms"]
+    assert (arm["groups_passed"], arm["travelers_passed"], arm["travelers_scored"]) == (1, 2, 2)
+    assert arm["average_group_progress"] == 1
+    assert (arm["requests"], arm["unknown_cost"]) == (4, 4)
 
 
 def test_breakpoint_skips_current_match_and_pauses_before_next_match(tmp_path):
@@ -189,3 +226,29 @@ def test_previous_run_files_are_read_only_and_confined_to_run_directory(tmp_path
         runs.command(name, "stop")
     with pytest.raises(FileNotFoundError):
         runs.file(name, "../external.json")
+
+def test_checkpoint_retry_delays_are_bounded_and_only_extended_for_transient_pcms_provider_failures():
+    from .run_travel_benchmark import checkpoint_retry_delay
+    error = "Polza returned HTTP 503 for /api/v1/systemone"
+    assert [checkpoint_retry_delay(error, "provider", i, True) for i in range(4)] == [60, 300, 900, None]
+    assert checkpoint_retry_delay(error, "provider", 1, False) is None
+    assert checkpoint_retry_delay("HTTP 401", "provider", 0, True) is None
+    assert checkpoint_retry_delay("router validation failed", None, 0, True) is None
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_persistent_backoff_reuses_payload_until_jev_recovers(tmp_path, monkeypatch, status):
+    waits, attempts = [], []
+    monkeypatch.setattr("experiments.concept_subspaces.lab_trace.time.sleep", waits.append)
+    payload = {"model": "typesafe/jev", "state": {}, "questions": {}}
+
+    def transport(method, path, body):
+        attempts.append(body)
+        if len(attempts) <= 8:
+            raise ProviderError(f"Polza returned HTTP {status} for /api/v1/systemone")
+        return {"id": "ok", "model": "typesafe/jev", "answers": {}}
+
+    with LabPolzaClient(trace=LabTrace(tmp_path), api_key="test", transport=transport,
+                        transient_retries=3, persistent_backoff=True) as client:
+        assert client.system_one(payload)["id"] == "ok"
+    assert attempts == [payload] * 9
+    assert waits == [10, 20, 40, 80, 160, 300, 300, 300]

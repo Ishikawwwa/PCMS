@@ -10,15 +10,23 @@ import time
 
 from constraint_memory.secrets import redact
 
-from .black_box_memory import READ_MODES
+from .black_box_memory import JEV_READ_MODES, READ_MODES
 from .jev import JEV_MODEL
 from .lab_trace import LabTrace, read_json, atomic_json
 from .run_live import ROOT
 
 
 ARMS = ("mage", "pcms")
-RETRYABLE = ("HTTP 429", "HTTP 502", "HTTP 503", "HTTP 504", "network request failed", "stream failed")
+RETRYABLE = ("HTTP 429", "HTTP 499", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504",
+             "network request failed", "stream failed", "invalid JSON response")
 REPAIR_CHECK_GROUPS = (2, 4, 6, 8, 10, 12, 14)
+
+
+def checkpoint_retry_delay(error, failure_kind, retries, pcms_only):
+    if not any(fragment in error for fragment in RETRYABLE):
+        return None
+    delays = (60, 300, 900) if pcms_only and failure_kind == "provider" else (60,)
+    return delays[retries] if retries < len(delays) else None
 
 
 def usage(folder, arm):
@@ -98,6 +106,8 @@ def summarize(rows, partitions, arms=ARMS):
         output[partition] = {
             "planned": len(groups), "paired": len(paired),
             "failed": sum(row["status"] == "failed" for row in groups),
+            "provider_unscored": sum(row["status"] == "failed" and row.get("failure_kind") == "provider"
+                                     for row in groups),
             "arms": {arm: {
                 "groups_passed": sum(row[arm]["task_success"] for row in paired),
                 "travelers_passed": sum(sum(row[arm]["sub_successes"]) for row in paired),
@@ -120,6 +130,8 @@ def main():
     parser.add_argument("--max-steps", type=int, default=40)
     parser.add_argument("--actor-thinking", action="store_true")
     parser.add_argument("--pcms-only", action="store_true")
+    parser.add_argument("--pcms-checklist", action="store_true")
+    parser.add_argument("--pcms-empty-search-feedback", action="store_true")
     parser.add_argument("--pcms-read-mode", choices=READ_MODES, default="raw")
     parser.add_argument("--verify-repair-first", action="store_true")
     parser.add_argument("--repair-checks-only", action="store_true")
@@ -149,7 +161,6 @@ def main():
     check_groups = REPAIR_CHECK_GROUPS if args.verify_repair_first else ()
     queue = [*check_groups, *(group for group in groups if group not in check_groups)]
     active = {}
-    ready_at = {}
     manifest = {
         "status": "running", "benchmark": "travel",
         "partition": "repair-checks" if args.repair_checks_only else "selected" if args.groups else "all",
@@ -157,8 +168,10 @@ def main():
         "travelers": sum(row["travelers"] for row in rows.values()), "workers": args.workers,
         "conditions": list(arms), "actor_thinking": args.actor_thinking, "max_steps": args.max_steps,
         "pcms_memory": "black-box",
+        "pcms_checklist": args.pcms_checklist,
+        "pcms_empty_search_feedback": args.pcms_empty_search_feedback,
         "pcms_read_mode": args.pcms_read_mode,
-        "jev_model": JEV_MODEL if args.pcms_read_mode == "jev-compact" else None,
+        "jev_model": JEV_MODEL if args.pcms_read_mode in JEV_READ_MODES else None,
         "memory_tokens": args.memory_tokens, "model": "qwen/qwen3.6-27b",
         "repair_check_groups": list(check_groups),
         "route": {"only": ["chutes/fp8"], "allow_fallbacks": False},
@@ -170,14 +183,22 @@ def main():
         previous = {row["group"]: row for row in read_json(args.out / "benchmark.json")["groups"]}
         settings = ("benchmark", "partition", "workers", "conditions", "actor_thinking", "max_steps",
                     "pcms_memory", "memory_tokens", "model", "route", "repair_check_groups")
-        if (saved["status"] not in {"running", "failed", "stopped"} or previous.keys() != rows.keys()
+        if (saved["status"] not in {"running", "failed", "stopped", "terminated"} or previous.keys() != rows.keys()
                 or saved.get("pcms_read_mode", "raw") != args.pcms_read_mode
+                or saved.get("pcms_checklist", False) != args.pcms_checklist
+                or saved.get("pcms_empty_search_feedback", False) != args.pcms_empty_search_feedback
                 or saved.get("jev_model") != manifest["jev_model"]
                 or any(saved[key] != manifest[key] for key in settings)):
             parser.error("Recovery settings must match the interrupted run")
         rows.update(previous)
         reconcile_saved_scores(args.out, rows, arms)
         queue = [group for group in queue if rows[group]["status"] != "complete"]
+        for group in queue:
+            row = rows[group]
+            if row["status"] != "queued":
+                row["status"] = "queued"
+                row.pop("error", None)
+                row.pop("failure_kind", None)
         manifest = saved
         manifest["status"] = "running"
         manifest.pop("error", None)
@@ -199,13 +220,15 @@ def main():
         row = rows[group]
         group_dir = args.out / f"group-{group:03d}"
         folder = group_dir / f"attempt-{row['attempt']}"
-        resume = (args.pcms_only and (args.recover or group in retries)
+        resume = (args.pcms_only and (args.recover or row.get("checkpoint_retries", 0))
                   and (folder / "manifest.json").is_file() and (folder / "timeline.jsonl").is_file())
         if not resume:
             row["attempt"] += 1
             folder = group_dir / f"attempt-{row['attempt']}"
         row["status"] = "running"
+        row.pop("retry_at", None)
         row.pop("error", None)
+        row.pop("failure_kind", None)
         folder.parent.mkdir(exist_ok=True)
         checkpoint = folder.with_suffix(".state.json")
         command = [sys.executable, "-X", "utf8", "-m", "experiments.concept_subspaces.run_mage_travel",
@@ -216,6 +239,10 @@ def main():
                    "--first-arm", ARMS[(group - 1) % 2], "--lab-control", str(args.lab_control),
                    "--lab-state", str(checkpoint), "--transient-retries", "3", "--black-box-memory"]
         command += ["--pcms-read-mode", args.pcms_read_mode]
+        if args.pcms_checklist:
+            command.append("--pcms-checklist")
+        if args.pcms_empty_search_feedback:
+            command.append("--pcms-empty-search-feedback")
         if args.pcms_only:
             command.append("--pcms-only")
         if resume:
@@ -244,16 +271,16 @@ def main():
         else:
             row["status"] = "failed"
             row["error"] = info.get("error") or "Worker exited without a complete result"
-            if (group not in retries
-                    and any(fragment in row["error"] for fragment in RETRYABLE)):
-                retries.add(group)
-                row["status"] = "queued"
+            if info.get("failure_kind"):
+                row["failure_kind"] = info["failure_kind"]
+            retries = row.get("checkpoint_retries", 0)
+            delay = checkpoint_retry_delay(row["error"], info.get("failure_kind"), retries, args.pcms_only)
+            if delay is not None:
+                row.update(status="queued", checkpoint_retries=retries + 1, retry_at=time.time() + delay)
                 queue.append(group)
-                ready_at[group] = time.monotonic() + 60
         trace.emit("run", "Travel group ended", **row)
 
     state_path = args.lab_control.with_suffix(".state.json")
-    retries = set()
     publish()
     mode = "run"
     try:
@@ -283,7 +310,7 @@ def main():
                 break
             if mode == "run":
                 eligible = [group for group in queue if (not repair_pending or group in check_groups)
-                            and ready_at.get(group, 0) <= time.monotonic()]
+                            and rows[group].get("retry_at", 0) <= time.time()]
                 for group in eligible[:args.workers - len(active)]:
                     queue.remove(group)
                     launch(group)

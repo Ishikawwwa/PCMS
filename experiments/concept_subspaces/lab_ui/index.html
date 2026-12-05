@@ -6,7 +6,7 @@
   <title>Concept Memory Lab</title>
   <link rel="stylesheet" href="/lab.css?v=6">
   <script defer src="/memory.js?v=6"></script>
-  <script defer src="/lab.js?v=10"></script>
+  <script defer src="/lab.js?v=17"></script>
 </head>
 <body>
   <header class="app-header">
@@ -130,6 +130,9 @@
             <option value="raw">Global retrieval, raw excerpts</option>
             <option value="global-compact">Global retrieval, compact context</option>
             <option value="jev-compact">Per-concept Jev, compact context</option>
+            <option value="jev-dependencies">Per-concept Jev, dependency-first packing</option>
+            <option value="jev-gap-fill">Whole request with clause gap filling</option>
+            <option value="jev-clauses">Per-clause Jev, dependency-first packing</option>
           </select>
         </label>
         <label id="repair-checks-field" class="check" hidden><input type="checkbox" name="repair_checks_only"> Run only groups 2, 4, 6, 8, 10, 12, and 14</label>

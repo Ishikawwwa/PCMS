@@ -190,3 +190,93 @@ def test_jev_reads_each_routed_concept_and_packs_full_source_within_budget(tmp_p
     constrained = memory.recall("Where is the meeting and where is Orchid deployed?", token_limit=110)
     assert constrained["delivered_ids"] == ["meeting:0"]
     assert meeting in constrained["context"]
+
+
+def test_dependency_packing_preserves_distinct_facts_within_budget(tmp_path):
+    def complete(operation, system, data, schema):
+        if operation == "concept-route":
+            return {"concepts": ["Neri", "Kai"], "dependencies": [
+                {"subject": "Neri", "table": "Meeting"},
+                {"subject": "Kai", "table": "Deployment"},
+                {"subject": "Kai", "table": "Meeting"},
+            ]}
+        subject, table = data["spans"][0]["text"].split()[:2]
+        return {"records": [{"span": 0, "concepts": [subject, table], "status": "confirmed",
+                             "table": table, "row": "state", "subject": subject,
+                             "constraint_family": None}]}
+
+    def judge(query, concept, records):
+        return {key: {"meeting:0": 0.99, "lunch:0": 0.9, "deployment:0": 0.8}[key] for key in records}
+
+    memory = BlackBoxMemory(tmp_path / "memory.jsonl", complete, len,
+                            read_mode="jev-dependencies", judge=judge)
+    memory.observe(Evidence("meeting", "tool", "Neri Meeting in Room B."))
+    memory.observe(Evidence("lunch", "tool", "Neri Lunch starts at noon."))
+    memory.observe(Evidence("deployment", "tool", "Kai Deployment is in the east region."))
+    result = memory.recall("Where are the meeting and deployment?", token_limit=145)
+    assert result["initial_ids"] == ["meeting:0", "lunch:0", "deployment:0"]
+    assert result["delivered_ids"] == ["meeting:0", "deployment:0"]
+    assert result["tokens"] <= 145
+
+
+def test_jev_routes_clauses_to_their_concepts_and_keeps_cutoff(tmp_path):
+    judged = []
+
+    def complete(operation, system, data, schema):
+        if operation == "concept-route":
+            assert list(data["clauses"]) == [1, 2, 3]
+            return {"concepts": ["Kai"], "dependencies": [], "clause_links": [
+                {"concept": "Neri", "clause": 1}, {"concept": "Neri", "clause": 1},
+                {"concept": "Neri", "clause": 2}, {"concept": "Kai", "clause": 99},
+            ]}
+        entity = data["spans"][0]["text"].split()[0]
+        return {"records": [{"span": 0, "concepts": [entity], "status": "confirmed",
+                             "table": None, "row": None, "subject": None}]}
+
+    query = "Where did Neri book?\nWhen did Neri book?\nCheck Kai."
+
+    def judge(question, concept, records):
+        judged.append((concept, question))
+        return {key: (0.8 if question == "Where did Neri book?" else 0.5) for key in records}
+
+    memory = BlackBoxMemory(tmp_path / "memory.jsonl", complete, len,
+                            read_mode="jev-clauses", judge=judge)
+    memory.observe(Evidence("booking", "tool", "Neri booked Room B."))
+    memory.observe(Evidence("other", "tool", "Kai uses Room A."))
+    result = memory.recall(query, token_limit=256)
+    assert judged == [("Kai", query), ("Neri", "Where did Neri book?"), ("Neri", "When did Neri book?")]
+    assert result["delivered_ids"] == ["booking:0"]
+
+@pytest.mark.parametrize("linked,expected", [(True, ["b:0", "a:0"]), (False, ["a:0"])])
+def test_clause_gap_fill_retains_unlinked_baseline_and_searches_missing_clause(tmp_path, linked, expected):
+    def complete(operation, system, data, schema):
+        if operation == "concept-route":
+            return {"concepts": ["Neri"], "dependencies": []}
+        if operation == "clause-links":
+            return {"clause_links": [{"concept": "Neri", "clause": 2}] if linked else []}
+        return {"records": [{"span": 0, "concepts": ["Neri"], "status": "confirmed",
+                             "table": None, "row": None, "subject": None}]}
+
+    query = "Where did Neri book? When did Neri book?"
+    def judge(question, concept, records):
+        target = "a:0" if question == query else "b:0"
+        return {key: 0.9 if key == target else 0.5 for key in records}
+
+    memory = BlackBoxMemory(tmp_path / "memory.jsonl", complete, len, read_mode="jev-gap-fill", judge=judge)
+    memory.observe(Evidence("a", "tool", "Neri booked Room B."))
+    memory.observe(Evidence("b", "tool", "Neri booked yesterday."))
+    assert memory.recall(query, token_limit=256)["delivered_ids"] == expected
+
+@pytest.mark.parametrize("broken", ["length", "shape"])
+def test_failed_routes_deliver_source_evidence(tmp_path, broken):
+    def complete(operation, system, data, schema):
+        if operation in ("concept-route", "clause-links"):
+            if broken == "length":
+                raise ValueError("router exceeded its output limit")
+            return {"concepts": [{}], "clause_links": [{"concept": [], "clause": 1}]}
+        return {"records": [{"span": 0, "concepts": ["Orchid"], "status": "confirmed",
+                             "table": None, "row": None, "subject": None}]}
+    memory = BlackBoxMemory(tmp_path / "memory.jsonl", complete, len, read_mode="jev-gap-fill",
+                            judge=lambda query, concept, records: {key: 0.9 for key in records})
+    memory.observe(Evidence("source", "tool", "Orchid uses bay four."))
+    assert memory.recall("Where is Orchid?", token_limit=128)["delivered_ids"] == ["source:0"]

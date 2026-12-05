@@ -1,0 +1,45 @@
+{
+  "status": "complete",
+  "scored_groups": 108,
+  "planned_groups": 108,
+  "source_runs": [
+    "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+    "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+    "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+    "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+    "concept-subspaces-lab-benchmark-20261205-094751-863095"
+  ],
+  "first_81": {
+    "groups": 81,
+    "travelers": 566,
+    "correct_travelers": 379,
+    "traveler_accuracy": 0.6696113074204947,
+    "mean_group_accuracy": 0.6714432686654909,
+    "fully_solved": 17,
+    "group_success_rate": 0.20987654320987653,
+    "known_cost_rub": 3877.3007463900003,
+    "unknown_cost_requests": 321
+  },
+  "additional_scored": {
+    "groups": 27,
+    "travelers": 186,
+    "correct_travelers": 128,
+    "traveler_accuracy": 0.6881720430107527,
+    "mean_group_accuracy": 0.6791887125220458,
+    "fully_solved": 8,
+    "group_success_rate": 0.2962962962962963,
+    "known_cost_rub": 1122.3511702600001,
+    "unknown_cost_requests": 211
+  },
+  "combined_scored": {
+    "groups": 108,
+    "travelers": 752,
+    "correct_travelers": 507,
+    "traveler_accuracy": 0.6742021276595744,
+    "mean_group_accuracy": 0.6733796296296296,
+    "fully_solved": 25,
+    "group_success_rate": 0.23148148148148148,
+    "known_cost_rub": 4999.65191665,
+    "unknown_cost_requests": 532
+  }
+}

@@ -66,7 +66,7 @@ class Runs:
     def recover(self, run):
         folder = self.folder(run)
         manifest = read_json(folder / "manifest.json", {})
-        if manifest.get("benchmark") != "travel" or manifest.get("status") not in {"running", "failed", "stopped"}:
+        if manifest.get("benchmark") != "travel" or manifest.get("status") not in {"running", "failed", "stopped", "terminated"}:
             raise Conflict("Choose an interrupted travel benchmark")
         options = {
             "experiment": "benchmark",
@@ -75,6 +75,8 @@ class Runs:
             "thinking": manifest["actor_thinking"],
             "workers": manifest["workers"],
             "pcms_only": manifest["conditions"] == ["pcms"],
+            "pcms_checklist": manifest.get("pcms_checklist", False),
+            "pcms_empty_search_feedback": manifest.get("pcms_empty_search_feedback", False),
             "pcms_read_mode": manifest.get("pcms_read_mode", "raw"),
             "repair_checks_only": manifest["partition"] == "repair-checks",
             "verify_repair_first": bool(manifest["repair_check_groups"]),
@@ -112,6 +114,10 @@ class Runs:
                 args += ["--pcms-read-mode", read_mode]
                 if options.get("pcms_only") is True:
                     args.append("--pcms-only")
+                if options.get("pcms_checklist") is True:
+                    args.append("--pcms-checklist")
+                if options.get("pcms_empty_search_feedback") is True:
+                    args.append("--pcms-empty-search-feedback")
                 if options.get("verify_repair_first") is True:
                     args.append("--verify-repair-first")
                 if options.get("repair_checks_only") is True:

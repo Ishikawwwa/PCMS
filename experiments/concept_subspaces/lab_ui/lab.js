@@ -241,7 +241,13 @@ function renderHeader() {
   if (m.turns) parts.push(`${m.turns} of ${m.full_turns} travelers`);
   if (m.benchmark) {
     if (m.pcms_read_mode && m.pcms_read_mode !== "raw") {
-      parts.push(m.pcms_read_mode === "jev-compact" ? "Per-concept Jev, compact context" : "Global retrieval, compact context");
+      const labels = {
+        "jev-compact": "Per-concept Jev, compact context",
+        "jev-dependencies": "Per-concept Jev, dependency-first packing",
+        "jev-gap-fill": "Whole request with clause gap filling",
+        "jev-clauses": "Per-clause Jev, dependency-first packing",
+      };
+      parts.push(labels[m.pcms_read_mode] || "Global retrieval, compact context");
     }
     const progress = state.benchmark?.splits?.all;
     const groups = state.benchmark?.groups;
@@ -721,6 +727,10 @@ function updateWorker(worker, events) {
     worker.sequence = event.seq;
     worker.at = event.at;
     const data = event.data || {};
+    const retryCode = event.title === "Retrying transient Polza failure" && /HTTP (429|499|503)\b/.exec(data.error || "");
+    if (retryCode) {
+      worker.lastProviderRetry = {code: retryCode[1], at: event.at, retryAt: Date.parse(event.at) + data.delay_seconds * 1000};
+    }
     if (event.title === "Comparison arm started") worker.arm = data.condition;
     if (event.title === "Traveler turn ended" || event.title === "PCMS traveler turn ended") {
       worker.completed.add(`${data.condition}:${data.turn}`);
@@ -787,6 +797,11 @@ function renderWorkerProgress(run, groups) {
     const elapsed = age === null ? "" : age < 60 ? ` · ${age}s ago` : ` · ${Math.floor(age / 60)}m ago`;
     const arm = run.manifest.conditions?.length > 1 && worker?.arm ? `${worker.arm.toUpperCase()} · ` : "";
     card.append(header, bar, node("p", `${arm}${worker?.activity || "Starting"}${elapsed}`, "subtle"));
+    if (worker?.lastProviderRetry) {
+      const outage = worker.lastProviderRetry;
+      const next = outage.retryAt > Date.now() ? ` � retry at ${new Date(outage.retryAt).toLocaleTimeString()}` : "";
+      card.append(node("p", `Last Polza ${outage.code} at ${new Date(outage.at).toLocaleTimeString()}${next}`, "subtle"));
+    }
     return card;
   });
   view.replaceChildren(node("h3", "Active workers"), ...cards);
@@ -848,7 +863,8 @@ function renderBenchmarkResults(view, run) {
     const split = data.splits?.[key];
     if (!split) continue;
     const values = (callback) => arms.map((arm) => split.arms?.[arm] ? callback(split.arms[arm]) : "—");
-    view.append(node("h3", title), node("p", `${split.paired} / ${split.planned} groups scored · ${split.failed} failed`, "subtle"),
+    const providerFailures = split.provider_unscored ? ` · ${split.provider_unscored} unscored due to provider errors` : "";
+    view.append(node("h3", title), node("p", `${split.paired} / ${split.planned} groups scored · ${split.failed} failed to complete${providerFailures}`, "subtle"),
       resultTable(["Metric", ...arms.map((arm) => arm.toUpperCase())], [
         ["Fully solved groups", ...values((arm) => fraction(arm.groups_passed, split.paired))],
         ["Travelers solved", ...values((arm) => fraction(arm.travelers_passed, arm.travelers_scored))],

@@ -1,0 +1,5 @@
+# PCMS implementation walkthrough
+
+Keep `docs/pcms-implementation-overview.html` current in every PCMS freeze, experiment snapshot intended for reuse, or commit that changes PCMS. Update it in the same change or explicitly verify that its explanations and examples still match the code. Record the snapshot date and revision or source identity. Check the adapter inputs, write and recovery flow, evidence lifecycle, retrieval modes, ranking, packing, actor handoff, and affected scenarios. Keep recorded traces labeled with their original run and mark newly proposed behavior and illustrative values clearly. Verify navigation and the affected scenarios in a browser before freezing or committing. State what changed in the walkthrough or what was checked when reporting the freeze or commit.
+
+For each new experiment, record a hypothesis and expected results before launching it. Include a trace observation that would verify the mechanism and a metric threshold for the comparison. Keep sample identities and expected answers out of production memory and actor logic.

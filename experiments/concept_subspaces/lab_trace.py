@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import time
 
 from constraint_memory.polza import PolzaClient, ProviderError
@@ -121,11 +122,11 @@ class LabTrace:
 class LabPolzaClient(PolzaClient):
     """Trace the exact completion payload and returned data without HTTP headers."""
 
-    def __init__(self, *, trace, interrupted_stream_retries=0, transient_retries=0, **kwargs):
+    def __init__(self, *, trace, transient_retries=0, persistent_backoff=False, **kwargs):
         super().__init__(**kwargs)
         self.trace = trace
         self.call_sequence = None
-        self.interrupted_stream_retries = interrupted_stream_retries
+        self.persistent_backoff = persistent_backoff
         self.transient_retries = transient_retries
         self._recovered_attempts = set()
 
@@ -138,41 +139,49 @@ class LabPolzaClient(PolzaClient):
         super()._check_budget(messages, output_cap, tools)
 
     def complete(self, *args, **kwargs):
-        transient_attempts = 0
+        return self._with_retries(super().complete, *args, **kwargs)
+
+    def _with_retries(self, send, *args, **kwargs):
+        retries = 0
+        unavailable = 0
         while True:
             self.call_sequence = None
+            records_before = len(self.records)
             try:
-                return super().complete(*args, **kwargs)
+                return send(*args, **kwargs)
             except ProviderError as error:
-                if transient_attempts < self.transient_retries and any(fragment in str(error) for fragment in (
-                    "HTTP 429 for /api/v1/chat/completions", "HTTP 502 for /api/v1/chat/completions",
-                    "HTTP 503 for /api/v1/chat/completions", "HTTP 504 for /api/v1/chat/completions",
-                    "stream failed (provider_error)", "Polza stream id metadata changed",
+                failed = self.records[-1] if len(self.records) > records_before else {}
+                message = str(error)
+                retryable = re.match(r"Polza (?:returned|public transport warmup returned) HTTP (?:429|499|500|502|503|504)\b", message) or message.startswith((
                     "Polza network request failed",
-                )):
-                    transient_attempts += 1
-                    delay = 10 * 2 ** (transient_attempts - 1)
-                    self._discard_connection()
-                    self._recovered_attempts.add(id(self.records[-1]))
-                    self.trace.emit("error", "Retrying transient Polza failure", request=self.call_sequence,
-                                    request_id=error.request_id, error=str(error),
-                                    previous_billing_known=error.usage is not None, delay_seconds=delay)
-                    self.trace.before("Retry Polza request", category="model", request=self.call_sequence)
+                    "Polza completion stream failed",
+                    "Polza returned an invalid JSON response",
+                ))
+                persistent = self.persistent_backoff and re.match(
+                    r"Polza (?:returned|public transport warmup returned) HTTP (?:429|503)\b", message)
+                if (not persistent and retries >= self.transient_retries) or not retryable or failed.get("request_status") != "failed":
+                    raise
+                if persistent:
+                    delay = min(300, 10 * 2 ** min(unavailable, 5))
+                    unavailable += 1
+                else:
+                    delay = 10 * 2 ** retries
+                    retries += 1
+                self._discard_connection()
+                self._recovered_attempts.add(id(failed))
+                self.trace.emit("error", "Retrying transient Polza failure", request=self.call_sequence,
+                                request_id=error.request_id, operation=failed["operation"],
+                                error=message, retry=unavailable if persistent else retries, delay_seconds=delay,
+                                previous_billing_known=failed["cost_rub"] is not None)
+                self.trace.before("Retry Polza request", category="model", request=self.call_sequence)
+                if persistent and self.trace.control:
+                    deadline = time.monotonic() + delay
+                    while (remaining := deadline - time.monotonic()) > 0:
+                        if read_json(self.trace.control, {"mode": "pause"}).get("mode") != "run":
+                            self.trace.before("Waiting to retry Polza request", category="model")
+                        time.sleep(min(1, remaining))
+                else:
                     time.sleep(delay)
-                    continue
-                return self._recover_interrupted_stream(error, args, kwargs)
-
-    def _recover_interrupted_stream(self, error, args, kwargs):
-        interrupted = any(f"stream failed ({code})" in str(error) for code in ("truncated", "read_failed"))
-        if not (self.interrupted_stream_retries and interrupted and error.request_sent is True):
-            raise error
-        self.interrupted_stream_retries -= 1
-        self._recovered_attempts.add(id(self.records[-1]))
-        self.trace.emit("error", "Retrying interrupted model request", request=self.call_sequence,
-                        request_id=error.request_id, previous_billing_known=error.usage is not None,
-                        remaining_retries=self.interrupted_stream_retries)
-        self.call_sequence = None
-        return super().complete(*args, **kwargs)
 
     def _request(self, method, path, payload=None, authenticated=True):
         if method != "POST" or path != "/chat/completions":
@@ -194,7 +203,7 @@ class LabPolzaClient(PolzaClient):
         previous = self.call_sequence
         self.call_sequence = None
         try:
-            return super().system_one(payload)
+            return self._with_retries(super().system_one, payload)
         finally:
             self.call_sequence = previous
 

@@ -13,10 +13,11 @@ from tokenizers import Tokenizer
 import yaml
 
 from constraint_memory.config import verify_tokenizer
+from constraint_memory.polza import ProviderError
 from constraint_memory.secrets import load_env, redact
 
 from .lab_trace import LabPolzaClient, LabStopped, LabTrace
-from .black_box_memory import READ_MODES
+from .black_box_memory import JEV_READ_MODES, READ_MODES
 from .jev import JEV_MODEL, JevRelevance
 from .pcms_travel import run_pcms
 from .legacy_pcms_travel import run_pcms as run_legacy_pcms
@@ -134,10 +135,12 @@ def main():
     parser.add_argument("--memory-tokens", type=int, default=256)
     parser.add_argument("--first-arm", choices=("mage", "pcms"), default="mage")
     parser.add_argument("--pcms-only", action="store_true")
+    parser.add_argument("--pcms-checklist", action="store_true")
+    parser.add_argument("--pcms-empty-search-feedback", action="store_true")
     parser.add_argument("--black-box-memory", action="store_true",
                         help="Use domain-neutral memory over raw user and tool evidence")
     parser.add_argument("--pcms-read-mode", choices=READ_MODES, default="raw")
-    parser.add_argument("--transient-retries", type=int, choices=range(4), default=0)
+    parser.add_argument("--transient-retries", type=int, choices=range(4), default=3)
     parser.add_argument("--actor-thinking", action=argparse.BooleanOptionalAction, default=True,
                         help="Disable in both arms for a faster development diagnostic")
     parser.add_argument("--lab-control", type=Path, help=argparse.SUPPRESS)
@@ -145,6 +148,10 @@ def main():
     parser.add_argument("--resume-pcms", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--partition", choices=("dev", "all"), default="dev")
     args = parser.parse_args()
+    if args.pcms_checklist and not args.black_box_memory:
+        parser.error("The PCMS checklist requires black-box memory")
+    if args.pcms_empty_search_feedback and not args.black_box_memory:
+        parser.error("PCMS search feedback requires black-box memory")
     if args.pcms_read_mode != "raw" and not args.black_box_memory:
         parser.error("Compact retrieval requires --black-box-memory")
     if args.resume_pcms and not (args.pcms_only and args.black_box_memory):
@@ -186,14 +193,15 @@ def main():
     tokenizer = Tokenizer.from_file(str(tokenizer_path))
     source_paths = sorted(Path(__file__).parent.glob("*.py"))
     conditions = ("pcms",) if args.pcms_only else (args.first_arm, "pcms" if args.first_arm == "mage" else "mage")
-    stream_retries = int(len(sample["questions"]) == full_turns)
     manifest = {"status": "running", "author_commit": head, "model": agent["model"], "route": agent["routing"],
                 "conditions": conditions, "comparison": "pcms_vs_published_mage" if args.pcms_only else "official_mage_vs_standalone_pcms",
-                "interrupted_stream_retries_per_arm": stream_retries,
+                "polza_retry_policy": "per-request-chat-and-jev",
                 "transient_retries_per_request": args.transient_retries,
                 "pcms_memory": "black-box" if args.black_box_memory else "legacy",
+                "pcms_checklist": args.pcms_checklist,
+                "pcms_empty_search_feedback": args.pcms_empty_search_feedback,
                 "pcms_read_mode": args.pcms_read_mode,
-                "jev_model": JEV_MODEL if args.pcms_read_mode == "jev-compact" else None,
+                "jev_model": JEV_MODEL if args.pcms_read_mode in JEV_READ_MODES else None,
                 "budget_scope": "actions per traveler attempt; official MAGE verification and replay retained",
                 "group": args.group, "turns": len(sample["questions"]), "full_turns": full_turns,
                 "max_steps": args.max_steps, "memory_tokens": args.memory_tokens,
@@ -206,14 +214,20 @@ def main():
     trace = LabTrace(args.out, args.lab_control, args.lab_state)
     if args.resume_pcms:
         saved = json.loads((args.out / "manifest.json").read_bytes())
-        settings = manifest.keys() - {"status", "source_sha256"}
-        if any(saved.get(key) != json.loads(json.dumps(manifest[key])) for key in settings):
+        settings = manifest.keys() - {"status", "source_sha256", "polza_retry_policy", "pcms_checklist",
+                                      "pcms_empty_search_feedback"}
+        if (saved.get("pcms_checklist", False) != args.pcms_checklist
+                or saved.get("pcms_empty_search_feedback", False) != args.pcms_empty_search_feedback
+                or any(saved.get(key) != json.loads(json.dumps(manifest[key])) for key in settings)):
             parser.error("PCMS checkpoint settings must match the saved attempt")
         trace.resume()
-        trace.emit("run", "PCMS attempt resumed", source_sha256=manifest["source_sha256"])
+        trace.emit("run", "PCMS attempt resumed", source_sha256=manifest["source_sha256"],
+                   polza_retry_policy=manifest["polza_retry_policy"],
+                   transient_retries_per_request=args.transient_retries)
         manifest = saved
         manifest.update(status="running")
         manifest.pop("error", None)
+        manifest.pop("failure_kind", None)
     else:
         with ZipFile(args.out / "source.zip", "x", ZIP_DEFLATED) as archive:
             for path in source_paths:
@@ -231,8 +245,8 @@ def main():
                              seed=manifest["seed"], temperature=agent["temperature"],
                              max_tokens=agent["max_completion_tokens"], extraction_max_tokens=2048,
                              extraction_reasoning=agent["extraction_reasoning"], stream=agent["stream"],
-                             retries=2, interrupted_stream_retries=stream_retries,
-                             transient_retries=args.transient_retries,
+                             retries=2, transient_retries=args.transient_retries,
+                             persistent_backoff=args.pcms_only and args.black_box_memory,
                              timeout=agent["request_timeout_seconds"], max_total_tokens=math.inf,
                              max_cost_rub=None, usage_path=directory / "usage.jsonl") as client:
                 runtime = env.TravelPlanRuntime(query_id=query_id, csv_path=args.train_csv)
@@ -245,7 +259,9 @@ def main():
                     if args.black_box_memory:
                         read_options["read_mode"] = args.pcms_read_mode
                         read_options["resume"] = args.resume_pcms
-                        if args.pcms_read_mode == "jev-compact":
+                        read_options["checklist"] = args.pcms_checklist
+                        read_options["empty_search_feedback"] = args.pcms_empty_search_feedback
+                        if args.pcms_read_mode in JEV_READ_MODES:
                             read_options["judge"] = JevRelevance(client, trace)
                     active = pcms(sample, runtime, env, llm, directory,
                                   lambda s: len(tokenizer.encode(s, add_special_tokens=False).ids),
@@ -262,6 +278,9 @@ def main():
         manifest["status"] = "complete"
     except LabStopped:
         manifest["status"] = "stopped"
+    except ProviderError as error:
+        manifest.update(status="failed", failure_kind="provider", error=redact(str(error)))
+        raise SystemExit(manifest["error"])
     except Exception as error:
         manifest.update(status="failed", error=redact(str(error)))
         raise SystemExit(manifest["error"])

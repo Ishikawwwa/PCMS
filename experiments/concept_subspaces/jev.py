@@ -34,7 +34,7 @@ class JevRelevance:
                 raise
             self.trace.emit("retrieval", "Jev relevance response", concept=concept, result=result)
             model = result["model"]
-            if model != JEV_MODEL and not re.fullmatch(r"jev-\d+\.\d+\.\d+", model):
+            if model not in (JEV_MODEL, "typesafe/jev-1.14-20261014") and not re.fullmatch(r"jev-\d+\.\d+\.\d+", model):
                 raise ValueError(f"Polza returned an unexpected Jev model: {model}")
             if set(result["answers"]) != set(ids):
                 raise ValueError("Jev returned an unexpected model or evidence IDs")

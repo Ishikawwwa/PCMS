@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCMS implementation overview</title>
+<style>
+:root{color-scheme:light;--paper:#f5f6f1;--white:#fff;--ink:#17302b;--muted:#455e56;--border:#c9d7d0;--green:#09614e;--lime:#e0f38f;--light:#e8f1eb;font:16px/1.55 "Instrument Sans",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}h1,h2,h3,p{margin:0}a{color:var(--green)}:focus-visible{outline:3px solid #9c4c26;outline-offset:4px}header{background:#142f28;color:var(--white)}.frame{max-width:1280px;margin:auto;padding:0 clamp(16px,4vw,56px)}header .frame{padding-block:25px 31px}.eyebrow{font-size:.78rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:var(--lime)}h1{font:500 clamp(2.5rem,6vw,4.8rem)/1.08 "Instrument Serif",Georgia,serif;margin:7px 0 9px}header p:last-child{max-width:75ch;color:#dce8df}main{padding-block:22px 40px}.jump{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:21px;font-size:.9rem;font-weight:650}.map{padding:clamp(12px,2.6vw,28px);background:var(--white);border:1px solid var(--border);border-radius:12px}.map h2{margin-bottom:13px}.lane{display:grid;grid-template-columns:78px repeat(4,minmax(0,1fr));gap:8px;align-items:stretch}.lane+.lane,.state+.lane{margin-top:8px}.lane h3{align-self:center;font-size:.83rem}.node{display:block;padding:10px;border:1px solid var(--border);border-radius:7px;color:var(--ink);background:var(--light);text-decoration:none;overflow-wrap:anywhere}.node:hover{border-color:var(--green);background:#d8e9df}.node span{display:block;color:var(--muted);font-size:.8rem;margin-top:3px}.state{margin:8px 0 0 86px;background:var(--lime);padding:8px 12px;border-radius:7px}.state a{color:var(--ink)}.section{margin-top:28px;scroll-margin-top:16px}.section>p{color:var(--muted);max-width:82ch;margin:5px 0 13px}.section h2,.map h2{font:500 clamp(1.55rem,3vw,2.15rem)/1.2 Georgia,serif}details{background:var(--white);border:1px solid var(--border);border-radius:7px;margin:7px 0;scroll-margin-top:14px}summary{cursor:pointer;padding:12px 15px;font-weight:710}summary::marker{color:var(--green)}summary small{font-weight:500;color:var(--muted);margin-left:7px}details[open] summary{background:var(--light);border-radius:6px 6px 0 0}.body{padding:12px 16px 17px}.body p+p{margin-top:8px}.body ul{padding-left:21px;margin:8px 0}.body li+li{margin-top:5px}code,pre{font-family:"IBM Plex Mono",Consolas,monospace}code{font-size:.89em;overflow-wrap:anywhere}pre{font-size:.82rem;white-space:pre-wrap;overflow-wrap:anywhere;background:#eaf0e9;padding:12px;border-radius:5px;margin:9px 0}.source{font-size:.83rem;color:var(--muted);margin-top:10px}.tablebox{overflow-x:auto;border:1px solid var(--border);border-radius:7px}table{width:100%;border-collapse:collapse;background:var(--white);text-align:left;font-size:.88rem}th,td{padding:9px 11px;border-bottom:1px solid var(--border);vertical-align:top}th{background:var(--light)}tbody tr:last-child td{border-bottom:0}footer{padding:0 0 25px;font-size:.78rem;color:var(--muted)}:target{outline:2px solid var(--green);outline-offset:2px}@media(max-width:720px){.lane{grid-template-columns:repeat(2,minmax(0,1fr))}.lane h3{grid-column:1/-1}.state{margin-left:0}summary small{display:block;margin-left:0}}
+</style>
+</head>
+<body>
+<header><div class="frame">
+<p class="eyebrow">Per-concept memory subspaces</p>
+<h1>PCMS implementation overview</h1>
+<p>How the Travel runner writes evidence, how PCMS builds state from that evidence, and how a later request turns state into an actor prompt.</p>
+</div></header>
+<div class="frame">
+<main>
+<nav class="jump" aria-label="Sections"><a href="#write">Write path</a><a href="#store">Data model</a><a href="#read">Read path</a><a href="#modes">Mode comparison</a><a href="#diagnose">Trace diagnostics</a></nav>
+<section class="map" aria-labelledby="system">
+<h2 id="system">The system at a glance</h2>
+<div class="lane"><h3>Write</h3>
+<a class="node" href="#capture"><strong>Capture</strong><span>Request and state-changing observations</span></a>
+<a class="node" href="#extract"><strong>Extract</strong><span>Qwen labels numbered source spans</span></a>
+<a class="node" href="#commit"><strong>Commit</strong><span>Validate and append the evidence event</span></a>
+<a class="node" href="#store"><strong>Materialize</strong><span>Concept index and current rows at a cutoff</span></a></div>
+<div class="state"><a href="#store"><strong>Persistent state</strong></a> · <code>pcms_memory.jsonl</code> stores the event and validated extraction. PCMS reconstructs the snapshot from this journal.</div>
+<div class="lane"><h3>Read</h3>
+<a class="node" href="#route"><strong>Route</strong><span>Request plus snapshot catalog</span></a>
+<a class="node" href="#rank"><strong>Rank</strong><span>Jev judges records inside each routed concept</span></a>
+<a class="node" href="#pack"><strong>Pack</strong><span>Place priority records and count tokens</span></a>
+<a class="node" href="#handoff"><strong>Hand off</strong><span>Attach the memory text to each actor action</span></a></div>
+</section>
+
+<section class="section" id="write">
+<h2>Write path</h2>
+<p>PCMS receives generic evidence events. The adapter decides which observations become events, and the writer decides how to index their spans.</p>
+<details id="capture"><summary>Capture at the turn boundary <small><code>run_pcms()</code></small></summary><div class="body">
+<p>Before and after every tool execution, the adapter reads the itinerary. If its value changed, it saves the tool name, output and actor identity for the eventual write. At the end of a turn with a successor, the adapter sends the user request and, if any state changes were observed, one joined tool-output event. It supplies the traveler identity as the trusted subject when available.</p>
+<p>The base itinerary and current selections go directly into the actor input. The adapter does not serialize the entire effective itinerary into PCMS, so a field kept from the base plan may have no subject-linked tool record.</p>
+<pre>Evidence(id, kind, text, subject)
+kind = "user" or "tool" in this adapter
+IDs  = traveler-&lt;turn&gt; or tool-output-&lt;turn&gt;</pre>
+<p class="source"><a href="../pcms_travel.py#L167">pcms_travel.py · run_pcms</a></p></div></details>
+<details id="extract"><summary>Attach metadata to source spans <small><code>BlackBoxMemory._write()</code></small></summary><div class="body">
+<p>Tool text splits on line breaks. User text splits on line breaks and sentence-like boundaries. The writer receives up to six numbered spans per call, known concepts, current row keys, constraint families and the trusted subject when present.</p>
+<pre>Writer output per entry
+span, concepts[], status, table, row, subject, constraint_family
+
+Stored record
+id, step, source, text, concepts, status,
+table, row, subject, constraint_family, source_order
+…plus optional fields from the shared Memory type</pre>
+<p>Code copies the quote from the numbered span, validates concept labels and binds structured rows to the trusted subject when supplied. Structured keys serialize as <code>[subject, field]</code> under a table owner. A constraint field uses <code>constraint / family / scope</code>. The range or threshold stays in the quote.</p>
+<p>Statuses are <code>confirmed</code>, <code>considered</code>, <code>proposed</code> and <code>withdrawn</code>. An explicit requirement can be confirmed as evidence of the requirement. That status does not record satisfaction.</p>
+<p class="source"><a href="../black_box_memory.py#L111">black_box_memory.py · writer and validation</a></p></div></details>
+<details id="commit"><summary>Validate, journal and recover <small><code>ConceptMemory.observe()</code></small></summary><div class="body">
+<p>The raw event is staged in a pending file. The extractor verifies source quotes, assigns each record an <code>event_id:index</code> ID and validates the resulting snapshot. A rejected extraction triggers one repair with batches of three spans. If repair also fails validation, PCMS keeps unstructured source spans. Standalone PCMS retries the same Polza request on HTTP 429 or 503, with backoff capped at five minutes. HTTP 499 uses bounded retries and checkpoint recovery. The worker trace records each retry.</p>
+<p>PCMS appends the event and extraction using atomic file replacement, updates its in-process records and removes the pending file. Reopening the journal reapplies the stored extractions. An identical committed event reuses its records. A conflicting event ID is rejected.</p>
+<p class="source"><a href="../live_memory.py#L189">live_memory.py · observe</a></p></div></details>
+</section>
+
+<section class="section" id="store">
+<h2>Data model</h2>
+<p>The journal stores source evidence and its extraction. A snapshot exposes three views of the same underlying records.</p>
+<div class="tablebox"><table><thead><tr><th scope="col">View</th><th scope="col">Key</th><th scope="col">Contents</th></tr></thead><tbody>
+<tr><td><code>by_id</code></td><td>Record ID</td><td>All visible records through the inclusive event cutoff.</td></tr>
+<tr><td><code>subspaces</code></td><td>Concept label</td><td>Records tagged with that concept. A record can appear under multiple labels.</td></tr>
+<tr><td><code>rows</code></td><td>Table owner, then serialized row key</td><td>The current confirmed or withdrawn record for each row.</td></tr>
+</tbody></table></div>
+<details><summary>How revisions, withdrawals and historical reads work</summary><div class="body">
+<p>The snapshot applies visible records in evidence-step order. Ordered tool observations can update the same row within one event. A newer confirmation or withdrawal replaces the current entry for the same key. Other subjects in the same table keep separate entries.</p>
+<p>Older versions remain accessible by ID and stay in the concept index. <code>available()</code> filters out superseded confirmations and withdrawals. Jev then admits only available confirmations. A historical cutoff rebuilds those same views using just the events visible at that point.</p>
+<p class="source"><a href="../memory.py#L43">memory.py · Snapshot</a></p></div></details>
+</section>
+
+<section class="section" id="read">
+<h2>Read path</h2>
+<p>On a fresh traveler turn with prior evidence, the runner calls <code>recall()</code> once. The diagram follows the Jev path. The mode table below covers the other readers.</p>
+<details id="route"><summary>Resolve the request against the catalog <small>Qwen router</small></summary><div class="body">
+<p><code>BlackBoxMemory.recall()</code> builds a snapshot and returns empty context immediately if it contains no records. The router receives the request and a catalog with known labels, recent quotes per concept, current rows and links from rows to subjects.</p>
+<pre>jev-compact       → concepts[]
+jev-dependencies  → concepts[], dependencies[{subject, table}]
+jev-clauses       → concepts[], dependencies[], clause_links[{concept, clause}]</pre>
+<p>If a Jev concept route is truncated or malformed, PCMS routes through catalog labels and aliases mentioned in the request, or through the catalog if none match. Jev still judges confirmed evidence. An unusable supplemental clause route keeps the already packed whole-request context. Both fallbacks appear in the trace.</p><p>PCMS validates each dependency against a current table/subject link. Clause numbers must refer to numbered query spans, and linked concepts must exist in the snapshot. It forms a deduplicated concept list from the route, dependency subjects and clause-linked concepts.</p>
+<p class="source"><a href="../black_box_memory.py#L102">black_box_memory.py · catalog</a> · <a href="../black_box_memory.py#L201">recall</a></p></div></details>
+<details id="rank"><summary>Score and merge records <small>TypeSafe Jev through Polza</small></summary><div class="body">
+<p>Each routed concept contributes its available confirmed records. Jev receives the concept, query and up to 12 candidate records per call, with a relevance question per record. The request uses <code>typesafe/jev</code>. The response validator also recognizes the dated provider identifier <code>typesafe/jev-1.14-20261014</code>. The client validates that the model response covers the requested IDs and returns scores between 0 and 1.</p>
+<pre>Simplified retrieval loop
+for concept in routed_concepts:
+    records = available_confirmed_records(concept)
+    queries = linked_clauses(concept) or [whole_request]
+    for query in queries:
+        for record_id, score in judge(query, concept, records):
+            if score &gt; 0.5:
+                best[record_id] = max(best.get(record_id, 0), score)
+shortlist = sort_descending(best)</pre>
+<p>Only <code>jev-clauses</code> populates linked clauses. For a linked concept it makes clause queries in place of the whole-request query. A fact can disappear here if the router linked other clauses for the concept and omitted the clause that asks for that fact.</p>
+<p class="source"><a href="../jev.py#L16">jev.py · relevance requests</a> · <a href="../black_box_memory.py#L231">black_box_memory.py · scoring loop</a></p></div></details>
+<details id="pack"><summary>Pack the ranked shortlist into the memory budget <small><code>_pack_sources()</code></small></summary><div class="body">
+<p>Dependency modes move the highest-ranked match for each validated subject/table pair to the front. Each accepted line contains a status, optional subject, exact source quote and evidence ID. The packer deduplicates by subject, status and text.</p>
+<p>For each candidate, the tokenizer counts the complete context that would result from appending its line. A line that would overflow is skipped. Later, shorter lines can still fit. The Jev path performs no summarization.</p>
+<pre>initial_ids    IDs ranked before packing
+delivered_ids  IDs actually present in the memory text
+tokens         token count of that text
+context        text passed to the actor</pre>
+<p class="source"><a href="../black_box_memory.py#L263">black_box_memory.py · source packing</a></p></div></details>
+<details id="handoff"><summary>Reuse the read throughout the turn <small><code>prior_traveler_memory</code></small></summary><div class="body">
+<p>The actor receives the recalled text alongside the base plan, current request, current selections, tool descriptions, recent actions, progress and remaining action budget. Memory stays fixed during that traveler’s turn while actions change the current selections.</p>
+<p>The first traveler receives empty prior memory. The checkpoint saves recalled text and action state so resumption can continue the same turn. At the turn boundary, new evidence becomes available to the next traveler.</p>
+<p class="source"><a href="../pcms_travel.py#L184">pcms_travel.py · checkpoints and actor input</a></p></div></details>
+</section>
+
+<section class="section" id="modes">
+<h2>Retrieval modes</h2>
+<div class="tablebox"><table><thead><tr><th scope="col">Mode</th><th scope="col">How it chooses evidence</th><th scope="col">How it builds the prompt</th></tr></thead><tbody>
+<tr><td><code>raw</code></td><td>Qwen reads available records and returns exact IDs and relevant concepts.</td><td>Subspace renderer prioritizes the requested IDs.</td></tr>
+<tr><td><code>global-compact</code></td><td>Same global reader. Confirmed requested IDs plus up to four supplemental records ranked by concept overlap.</td><td>Source lines, or a Qwen synthesis if those lines exceed budget. The packer checks cited IDs and token fit.</td></tr>
+<tr><td><code>jev-compact</code></td><td>Concept routing, then whole-request Jev scoring per concept.</td><td>Ranked source lines.</td></tr>
+<tr><td><code>jev-dependencies</code></td><td>Whole-request Jev scoring plus validated subject/table dependencies.</td><td>Dependency matches first, then remaining ranked source lines.</td></tr>
+<tr><td><code>jev-gap-fill</code></td><td>Run the dependency-first whole-request reader. A second router links clauses. Jev checks delivered sources, searching the remaining records of linked concepts only for clauses without a match above 0.5.</td><td>If fresh candidates exist, place covered-clause matches and new clause matches before the baseline delivery order. Unlinked facts can still be displaced under the token cap.</td></tr>
+<tr><td><code>jev-clauses</code></td><td>As above, with linked clauses used as Jev queries for concepts that have links.</td><td>Same dependency-first source packing.</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="section" id="diagnose">
+<h2>Find the first stage that lost the fact</h2>
+<p>Follow the same evidence ID across the files under a group’s attempt directory. Change the stage where the trace first diverges and keep the downstream stages fixed for the experiment.</p>
+<div class="tablebox"><table><thead><tr><th scope="col">Observation</th><th scope="col">Inspect</th><th scope="col">What to test</th></tr></thead><tbody>
+<tr><td>The source never entered memory</td><td><code>pcms/pcms_memory.jsonl</code> · event text</td><td>Could the adapter supply the missing effective state as source evidence?</td></tr>
+<tr><td>The quote exists but is missing from the relevant candidates</td><td>Journal extraction, snapshot cutoff, <code>timeline.jsonl</code> · route and Jev request</td><td>Check writer labels, subject/row key, supersession and whether the router reached the concept.</td></tr>
+<tr><td>A candidate is present but absent from the shortlist</td><td><code>timeline.jsonl</code> · Jev payload, scores and selected IDs</td><td>Replay saved candidates under whole-request and clause queries.</td></tr>
+<tr><td>A shortlisted ID is absent from the delivered memory</td><td><code>pcms/memory_reads.jsonl</code> · <code>initial_ids</code>, <code>delivered_ids</code></td><td>Hold ranking fixed and inspect priority, duplicate suppression and token fit.</td></tr>
+<tr><td>The actor received the fact and chose incorrectly</td><td>Delivered context, actor call and <code>pcms/actions.jsonl</code></td><td>Check whether the tools offered a valid choice and whether the actor used it.</td></tr>
+</tbody></table></div>
+<details><summary>Recorded trace supporting the next retrieval hypothesis</summary><div class="body">
+<p>In Group 141, both runs stored Austin’s day-5 breakfast as <code>tool-output-1:6</code>. Whole-request retrieval ranked it third and delivered it. The clause run omitted the day-5 breakfast link, and the record was absent from the shortlist. The clause-mode prompt used 531 of 1,024 tokens.</p>
+<p><strong>Hypothesis.</strong> Preserve the whole-request shortlist and add targeted clause scoring where an existing link lacks evidence. A router omission should no longer remove the whole-request candidates.</p>
+<p><strong>Expected results.</strong> Restore that evidence in saved-read replay while retaining useful clause results. On the 11 matched groups, the proposed live target is at least 44 of 73 solved travelers and one fully solved group, with mean active time and known cost within 10% of the whole-request baseline. The experimental implementation is available as jev-gap-fill.</p>
+<p class="source">Recorded runs <code>20261127-124359-8f8082</code> and <code>20261129-134152-8dfc80</code>.</p></div></details>
+</section>
+</main>
+<footer>Implementation snapshot · 5 December 2026 · source SHA-256 prefix <code>bd9461866f365a5a</code> over black_box_memory.py, jev.py, live_memory.py, memory.py and pcms_travel.py in that order.</footer>
+</div>
+<script>
+function openLinkedDetail() {
+  const target = document.getElementById(location.hash.slice(1));
+  if (target instanceof HTMLDetailsElement) {
+    target.open = true;
+    target.scrollIntoView();
+  }
+}
+window.addEventListener('hashchange', openLinkedDetail);
+document.querySelector('.map').addEventListener('click', event => {
+  const link = event.target.closest('a');
+  if (link && link.hash === location.hash) openLinkedDetail();
+});
+openLinkedDetail();
+</script>
+</body>
+</html>

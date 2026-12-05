@@ -5,7 +5,7 @@ import sys
 from types import ModuleType, SimpleNamespace
 
 from .lab_trace import LabTrace
-from .pcms_travel import action_progress, run_pcms
+from .pcms_travel import action_progress, repeated_empty_search, run_pcms, split_checklist
 
 
 def test_progress_flags_no_op_repeats_without_treating_revisions_as_repeats():
@@ -22,6 +22,27 @@ def test_progress_flags_no_op_repeats_without_treating_revisions_as_repeats():
     progress = action_progress([first, repeated, revised, first])
     assert [change["parameters"]["option"] for change in progress["state_changes"]] == ["old", "new", "old"]
     assert not progress["repeated_no_progress"]
+
+
+def test_malformed_checklist_leaves_action_available():
+    action = 'Action: Search[{}]'
+    assert split_checklist(action + '\nChecklist: [["search", "unknown"]]') == (action, None)
+
+
+def test_empty_search_feedback_matches_filters_across_result_limits():
+    def search(filters, *, city="A", observation='{"results": []}'):
+        return {"action": "Find", "parameters": {"city": city, "constraints": filters},
+                "observation": observation}
+
+    first = search({"max_price": 20, "limit": 10})
+    same = search('{"limit": 50, "max_price": 20}')
+    limits = {"Find": ["constraints"]}
+    assert repeated_empty_search([first, same], limits)
+    assert not repeated_empty_search([first, same], {})
+    assert not repeated_empty_search([first, search({"max_price": 25, "limit": 50})], limits)
+    assert not repeated_empty_search([first, search({"max_price": 20}, city="B")], limits)
+    assert not repeated_empty_search([first, search({"max_price": 20}, observation='{"results": [1]}')], limits)
+    assert not repeated_empty_search([first, search({"max_price": 20}, observation='{"error": "timeout"}')], limits)
 
 
 def worker(directory, resume):
@@ -76,17 +97,22 @@ def worker(directory, resume):
     replies = iter([["Finish", {}]] if resume else [["Search", {}], ["Select", {"option_id": "option-7"}]])
 
     def act(prompt, **kwargs):
+        task = json.loads(prompt)
         if resume:
-            progress = json.loads(prompt)["action_progress"]
+            progress = task["action_progress"]
             assert progress["state_changes"] == [{"action": "Select", "parameters": {"option_id": "option-7"}}]
-        return json.dumps(next(replies))
+            assert task["requirement_checklist"] == [["Choose an option", "open"]]
+        action = json.dumps(next(replies))
+        if not resume and not task["requirement_checklist"]:
+            action += '\nChecklist: [["Choose an option", "open"]]'
+        return action
 
     llm = SimpleNamespace(run=act)
     trace = InterruptedTrace(directory)
     if resume:
         trace.resume()
     sample = {"base_person": {"query": "Base", "daily_plans": []}, "questions": ["Plan a trip"]}
-    results = run_pcms(sample, runtime, domain, llm, directory, len, 3, 256, trace, resume=resume)
+    results = run_pcms(sample, runtime, domain, llm, directory, len, 3, 256, trace, resume=resume, checklist=True)
     (directory / "test-results.json").write_text(json.dumps(results), encoding="utf-8")
 
 

@@ -4,6 +4,8 @@ Per-concept memory subspaces (PCMS) indexes source-backed evidence by concept, t
 
 See the [lab setup and run instructions](reports/concept_subspaces/lab_console.md). The PCMS implementation, runner, and dashboard are in [experiments/concept_subspaces](experiments/concept_subspaces). The repository also includes the supporting constraint-memory experiments and the separate [Mnemos workbench](mnemos/README.md).
 
+Open the [interactive PCMS implementation walkthrough](experiments/concept_subspaces/docs/pcms-implementation-overview.html) locally in a browser to step through source capture, state revisions, retrieval and the actor handoff. The walkthrough is maintained with PCMS freezes and commits.
+
 ## Experiment format
 
 Write both parts before starting each new experiment.

@@ -1,0 +1,6 @@
+Hypothesis
+The frozen PCMS reader sustains traveler accuracy on first-time groups from previously exposed base-template families. Baseline across the first 108 groups was 507/752 travelers and 25/108 fully solved.
+Expected results
+All 27 groups score. Use the same descriptive replication targets as last batch: at least 64% pooled traveler accuracy and four fully solved groups. Report the batch and cumulative metrics separately.
+Selection
+Sample 27 of the remaining 42 unattempted groups from exposed holdout families with Python Random(2026120503) on sorted eligible IDs. Selection uses family membership and previous coverage only. All 120 groups from untouched families remain reserved. Same PCMS-only mode, seven workers, 1024 memory tokens, 40 actions, and provider retry settings.
