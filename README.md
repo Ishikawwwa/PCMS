@@ -6,6 +6,15 @@ See the [lab setup and run instructions](reports/concept_subspaces/lab_console.m
 
 Open the [interactive PCMS implementation walkthrough](experiments/concept_subspaces/docs/pcms-implementation-overview.html) locally in a browser to step through source capture, state revisions, retrieval and the actor handoff. The walkthrough is maintained with PCMS freezes and commits.
 
+## Travel Planning paper and results
+
+The full MemoryArena Travel Planning evaluation covered 270 groups. PCMS passed 1,288 of 1,869 travelers (68.91%) and fully solved 67 groups (24.81%). The released MAGE scorer reproduced the saved PCMS scores. The MAGE paper reports 53.51% traveler progress and 15.19% full-group success in a separate experiment.
+
+- [Research paper (PDF)](reports/concept_subspaces/PCMS-Research-Paper-ICML2027.pdf)
+- [LaTeX project](reports/concept_subspaces/pcms-paper-source) using the ICML 2027 preprint format
+- [PCMS vs MAGE presentation](reports/concept_subspaces/pcms-vs-mage.html) for local viewing
+- [Complete benchmark scores and settings](reports/concept_subspaces/travel-270-groups-20261206.json)
+
 ## Experiment format
 
 Write both parts before starting each new experiment.

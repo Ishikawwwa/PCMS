@@ -1,0 +1,5162 @@
+{
+  "benchmark": "MemoryArena Group Travel Planning",
+  "dataset_revision": "da1a37c8b19280e18627ca01cf368195a5e1d92e",
+  "scorer_commit": "ace693139dc43e8bdb3076da4127483b41a5060f",
+  "settings": {
+    "model": "qwen/qwen3.6-27b",
+    "route": {
+      "only": [
+        "chutes/fp8"
+      ],
+      "allow_fallbacks": false
+    },
+    "jev_model": "typesafe/jev",
+    "actor_thinking": false,
+    "max_steps": 40,
+    "memory_tokens": 1024,
+    "pcms_read_mode": "jev-gap-fill"
+  },
+  "source_runs": [
+    "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+    "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+    "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+    "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+    "concept-subspaces-lab-benchmark-20261205-094751-863095",
+    "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+    "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+    "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+    "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+    "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+    "concept-subspaces-lab-benchmark-20261206-164249-36d442"
+  ],
+  "pcms": {
+    "groups": 270,
+    "travelers": 1869,
+    "correct_travelers": 1288,
+    "traveler_accuracy": 0.6891385767790262,
+    "mean_group_accuracy": 0.6870811287477954,
+    "fully_solved": 67,
+    "group_success_rate": 0.24814814814814815,
+    "known_cost_rub": 11798.58499168,
+    "unknown_cost_requests": 540
+  },
+  "mage_published_reference": {
+    "citation": "https://aclanthology.org/2026.emnlp-main.828.pdf#page=8",
+    "model": "Qwen3.6-27B",
+    "traveler_progress": 0.5351,
+    "group_success_rate": 0.1519,
+    "mean_tokens_per_group": 1978000
+  },
+  "comparison_note": "Scores come from separate end-to-end experiments. PCMS includes two implementation updates. The exact MAGE paper traveler denominator remains unverified.",
+  "groups": [
+    {
+      "group": 1,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 2,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 3,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 4,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 5,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 6,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 7,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 8,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 9,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 10,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 11,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 12,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 13,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 14,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 15,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 16,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 17,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 18,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 19,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 20,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 21,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 22,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 23,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 24,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 25,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 26,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 27,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 28,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 29,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 30,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 31,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 32,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 33,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 34,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 35,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 36,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 37,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        0,
+        1,
+        0,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 38,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 39,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 40,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 41,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 42,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 43,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 44,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 45,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 46,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 47,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 48,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 49,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 50,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 51,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 52,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 53,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 54,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 55,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 56,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 57,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 58,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 59,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 60,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 61,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 62,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 63,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 64,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 65,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 66,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 67,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 68,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 69,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 70,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 71,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 72,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 73,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 74,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 75,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 76,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 77,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 78,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 79,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 80,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 81,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 82,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 83,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 84,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 85,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 86,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 87,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 88,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 89,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 90,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 91,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 92,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 93,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 94,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 95,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 96,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 97,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 98,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 99,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 100,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 101,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 102,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 103,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 104,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 105,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 106,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 107,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 108,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 109,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 110,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 111,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 112,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 113,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 114,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 115,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 116,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 117,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 118,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 119,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 120,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 121,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 122,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 123,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 124,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 125,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 126,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 127,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 128,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 129,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 130,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 131,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 132,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 133,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 134,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 135,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 136,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 137,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 138,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 139,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 140,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 141,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-080253-8fa344",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 142,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 143,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 144,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 145,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 146,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 147,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 148,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 149,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 150,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 151,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 152,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 153,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 154,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 155,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 156,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 157,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 158,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 159,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 160,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 161,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 162,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 163,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 164,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 165,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 166,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 167,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 168,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 169,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 170,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 171,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 172,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 173,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 174,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 175,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 176,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 177,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 178,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 179,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 180,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 181,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 182,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 183,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 184,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 185,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 186,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 187,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 188,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 189,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 190,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 191,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 192,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 193,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 194,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 195,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 196,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 197,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 198,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 199,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 200,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 201,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 202,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 203,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 204,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 205,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 206,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "0ff5648db05fd1e97fd36edaacd65d56e56b2a4a2385a5bf1aee8571134c90c6",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 207,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 208,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 209,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 210,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 211,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 212,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 213,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 214,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 215,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 216,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 217,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 218,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 219,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 220,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 221,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 222,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 223,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 224,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 225,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 226,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 227,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 228,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 229,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 230,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 231,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 232,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 233,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 234,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 235,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 236,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-094751-863095",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 237,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-135620-cccbfe",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 238,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 239,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 240,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 241,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-101448-a4c049",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 242,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 243,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 244,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 245,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 246,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 247,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 248,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 249,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 250,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 251,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 252,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 253,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 254,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 255,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 256,
+      "partition": "validation",
+      "run": "concept-subspaces-lab-benchmark-20261204-222343-5ddc11",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 257,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 258,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 259,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 260,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 261,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 262,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 263,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 264,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-080236-2869f1",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 265,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 266,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-121750-554b86",
+      "traveler_scores": [
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 267,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-172054-fa2185",
+      "traveler_scores": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": true,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 268,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261205-202308-d2a8b9",
+      "traveler_scores": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    },
+    {
+      "group": 269,
+      "partition": "dev",
+      "run": "concept-subspaces-lab-benchmark-20261204-144351-7697c1",
+      "traveler_scores": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "0f0f27b7f4d834575f61c0cb687cec24ce1cc156cabf0889e695b07cfd73e8fc"
+      }
+    },
+    {
+      "group": 270,
+      "partition": "holdout",
+      "run": "concept-subspaces-lab-benchmark-20261206-164249-36d442",
+      "traveler_scores": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fully_solved": false,
+      "source_hashes": {
+        "black_box_memory.py": "7bdd3c528aca451e6100d791cdc404aec9c8f1568e83f4bcc7ccdffdda19ab9e",
+        "jev.py": "d57796151052c4f4653074e75f7444ef02ed080af331794ee4523744534273d9"
+      }
+    }
+  ]
+}

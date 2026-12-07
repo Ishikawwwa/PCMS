@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCMS vs MAGE · Agent memory research briefing</title>
+<style>
+:root{color-scheme:light;--ink:#172e30;--muted:#495f60;--paper:#f7f5ee;--green:#00675a;--line:#c5cfca;--rust:#9c4c34;--frame:clamp(22px,6vw,105px)}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:clamp(17px,1.52vw,25px)/1.44 'Segoe UI',Arial,sans-serif}
+h1,h2,h3,p,blockquote,figure{margin:0}h1,h2,h3{line-height:1.04;letter-spacing:-.045em;text-wrap:balance}h1{font-size:clamp(64px,9vw,150px);font-weight:640}h2{font-size:clamp(35px,4.55vw,78px);font-weight:600;max-width:22em}h3{font-size:1.15em;letter-spacing:-.025em}p{max-width:68ch}.deck{margin:0 auto}.slide{min-height:90vh;padding:clamp(28px,6vh,74px) var(--frame);display:flex;flex-direction:column;justify-content:center;gap:clamp(15px,2.4vh,30px);position:relative}.enhanced .slide{display:none;min-height:calc(100dvh - 57px)}.enhanced .slide.active{display:flex}
+.over{color:var(--green);font-size:.64em;font-weight:700;letter-spacing:.14em;text-transform:uppercase}.dark{background:#102e30;color:#f7f5ee}.dark .over,.dark a{color:#a7e4ca}.dark .lead{color:#d0dfd7}.lead{font-size:1.16em;color:var(--muted);max-width:54ch}.cover{gap:28px}.cover h1 span{color:#a7e4ca}.cover small{font-size:.73em;color:#bfd4cd}.cover .lead{max-width:37ch}
+.pair,.trace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,85px)}.pair article,.trace article{border-top:2px solid var(--ink);padding-top:16px}.pair article:nth-child(2){border-color:var(--rust)}article p{margin-top:11px}.tag{color:var(--green);font-weight:660}.rust{color:var(--rust)}.steps{counter-reset:step;display:grid;gap:0;padding:0;margin:0;list-style:none}.steps li{counter-increment:step;display:grid;grid-template-columns:2em minmax(7.5em,.7fr) 2.7fr;align-items:baseline;gap:12px;border-top:1px solid var(--line);padding:.55em 0}.steps li:before{content:counter(step,decimal-leading-zero);color:var(--green);font-size:.74em;font-variant-numeric:tabular-nums}.steps strong{line-height:1.17}
+.trace{grid-template-columns:1fr 1fr}.quote{font-size:1.35em;line-height:1.22;color:var(--green);letter-spacing:-.025em}code{font: .84em Consolas,monospace;overflow-wrap:anywhere}.note{font-size:.78em;color:var(--muted);max-width:88ch}.dark .note{color:#bdd3cc}a{color:var(--green);text-underline-offset:.18em}footer{font-size:.65em;color:var(--muted);margin-top:.7em}
+.numbers{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.numbers td,.numbers th{text-align:right;border-bottom:1px solid var(--line);padding:.54em .4em}.numbers th{font-size:.72em;color:var(--muted);font-weight:600;vertical-align:bottom}.numbers td:first-child,.numbers th:first-child{text-align:left;padding-left:0}.numbers td:last-child{font-weight:700;color:var(--green)}.big{font-size:clamp(48px,6.3vw,100px);color:var(--green);font-weight:600;letter-spacing:-.06em;line-height:1}.legend{font-size:.72em;color:var(--muted)}.lane{display:grid;grid-template-columns:minmax(120px, .7fr) 2.6fr;gap:1em;padding:.6em 0;border-top:1px solid var(--line)}.lane strong{color:var(--green)}
+nav{display:none}.enhanced nav{position:sticky;bottom:0;background:#102e30;color:white;padding:8px var(--frame);min-height:57px;display:flex;gap:10px;align-items:center;z-index:3}.rail{position:absolute;top:0;left:0;height:3px;background:#95dfc0;width:0}button,select{font:inherit;font-size:15px;color:#eef6f1;background:#183c3d;border:1px solid #557371;border-radius:4px;padding:7px 12px;cursor:pointer}select{max-width:55vw}button:disabled{opacity:.42;cursor:default}#pos{margin-left:auto;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #c86a27;outline-offset:3px}
+@media(max-width:720px){.pair,.trace{grid-template-columns:1fr;gap:20px}.steps li{grid-template-columns:1.6em 1fr}.steps li span{grid-column:2}.slide{padding-bottom:32px}.numbers{font-size:.86em}.lane{grid-template-columns:1fr;gap:2px}.enhanced nav{padding:9px 12px;gap:6px}select{width:43vw}button{padding:7px 9px}}
+@media print{@page{size:landscape;margin:0}.enhanced nav,nav{display:none!important}.slide,.enhanced .slide{display:flex!important;min-height:100vh;break-after:page;padding:10mm 14mm;gap:4mm}.slide:last-child{break-after:auto}body{font-size:14pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}h1{font-size:58pt}h2{font-size:31pt}.pair,.trace{grid-template-columns:1fr 1fr}.steps li{grid-template-columns:2em 8em 1fr}.steps li span{grid-column:auto}.lane{grid-template-columns:8em 1fr}}
+@media screen and (min-width:721px) and (max-height:760px){.slide{padding-top:24px;padding-bottom:24px;gap:14px}}
+</style></head><body><main class="deck">
+<section class="slide dark cover" id="intro" data-name="Overview">
+<p class="over">Agent memory research briefing</p><h1>PCMS <span>vs</span> MAGE</h1>
+<p class="lead">Two ways to carry an earlier decision into an agent’s next task.</p>
+<small>Per-concept Memory Subspaces · MemoryArena Travel Planning<br>7 December 2026</small>
+</section>
+<section class="slide" id="result" data-name="Travel accuracy and cost">
+<p class="over">Full Travel Planning release</p><h2>PCMS scored higher on both published Travel metrics</h2>
+<table class="numbers"><thead><tr><th>Travel Planning</th><th>MAGE</th><th>PCMS</th><th>PCMS difference</th></tr></thead><tbody>
+<tr><td>Travelers solved (progress score)</td><td>53.51%</td><td>68.91%</td><td>+15.40 pts</td></tr>
+<tr><td>Groups fully solved (success rate)</td><td>15.19%</td><td>24.81%</td><td>+9.62 pts</td></tr>
+<tr><td>Mean tokens per group</td><td>1.978M</td><td>1.274M recorded</td><td>35.6% fewer recorded</td></tr>
+<tr><td>Mean cost per group</td><td>≈₽70.57</td><td>₽43.70 recorded</td><td>≈₽26.87 lower</td></tr>
+<tr><td>Cost for 270 groups</td><td>≈₽19,054</td><td>₽11,798.58 recorded</td><td>≈₽7,255 lower (38.1%)</td></tr></tbody></table>
+<p class="note">Scores come from separate Qwen3.6-27B experiments. PCMS solved 1,288 of 1,869 travelers and 67 of 270 groups. MAGE prices use its published token volume and the effective Polza rate from a local MAGE pilot. PCMS charges include Jev and exclude 540 requests with missing prices.</p>
+<footer><a href="#limits">Price assumptions and sensitivity</a> · <a href="https://arxiv.org/html/2606.06090v2#S4">MAGE, Table 3</a> · <a href="https://github.com/Komorebi660/MAGE/blob/main/benchmark/parse_results.py">Authors’ scorer</a></footer>
+</section>
+<section class="slide" id="structures" data-name="Two memory designs"><p class="over">Architecture</p><h2>What organizes a memory?</h2>
+<div class="pair"><article><h3>PCMS indexes evidence by concept</h3><p>A source record can belong to several concepts. Structured rows link a subject to a field, so two people’s choices can coexist even when both concern the same hotel.</p><p><strong>When the next request arrives,</strong> the reader follows the named concepts and selects the records that answer it.</p></article>
+<article><h3>MAGE organizes execution by path</h3><p><b>Grow</b> records actions and observations. <b>Compress</b> summarizes a completed segment. <b>Maintain</b> checks the summary and subgoal. <b>Revise</b> can return to a boundary and branch.</p><p><strong>For the next action,</strong> MAGE supplies summaries on the active path, recent raw steps and hints from previously explored branches.</p></article></div>
+<p class="note">PCMS makes a distant fact directly addressable. MAGE preserves the sequence that produced a state and offers a way back when that sequence goes wrong.</p>
+<footer><a href="https://arxiv.org/html/2606.06090v2#S3">MAGE, method and tree operations</a></footer></section>
+<section class="slide" id="algorithm" data-name="How PCMS works"><p class="over">PCMS implementation</p><h2>From a tool result to the next prompt</h2>
+<ol class="steps">
+<li><strong>Write</strong><span>Between travelers, the adapter passes the user request and state-changing tool outputs to memory. Qwen labels source spans with concepts, status and optional table rows. Each record retains its source text and ID.</span></li>
+<li><strong>Route</strong><span>At the next traveler’s start, Qwen reads the new request and a catalog of concepts, tables and row owners. It proposes relevant concepts and subject–table dependencies.</span></li>
+<li><strong>Rank</strong><span>Within each routed concept, Jev judges available confirmed records against the request in batches of up to 12. Scores above 0.5 qualify. Repeated IDs keep their highest score.</span></li>
+<li><strong>Pack and check</strong><span>The reader gives identified dependencies priority, then packs whole source quotes into 1,024 tokens. A second pass checks individual clauses and can add missing evidence before repacking.</span></li>
+</ol><p class="note">The budget applies to recalled memory. The actor also sees the current request, tool interface and its own turn history. The Travel run allows up to 40 actions per traveler.</p>
+</section>
+<section class="slide" id="trace" data-name="One real handoff"><p class="over">Recorded example · Group 18</p><h2>Maria asks for Amelia’s hotel</h2>
+<blockquote class="quote">“On the second day, I want to stay at the same place as Amelia.”</blockquote>
+<div class="trace"><article><h3>What memory delivered</h3><p>Amelia’s earlier hotel selection identified <b>Historic UES Penthouse/Rooftop Terrace by the MET</b> in Baltimore. PCMS returned the selection with its option ID in a 176-token memory read.</p>
+<p class="legend">Subject: Amelia<br>Evidence ID: <code>tool-output-0:3</code></p></article>
+<article><h3>What the actor did</h3><p>At step 3 of Maria’s turn, the actor called <code>SelectHotel</code> with the same option ID and <b>day 2</b>. Maria’s plan passed the evaluator.</p>
+<p class="legend">Amelia’s own plan failed. A confirmed tool record establishes what was selected. Whether the selection satisfies a person’s request is a separate evaluation.</p></article></div>
+<footer>Source: Final Travel batch, group 018, attempt 1. The memory read, tool action and traveler score are three separate saved records.</footer></section>
+<section class="slide" id="limits" data-name="Cost and comparison limits"><p class="over">Interpretation</p><h2>What the Travel comparison establishes</h2>
+<div class="pair"><article><h3>Coverage and exposure</h3><p>All 270 released groups appear once. Earlier iterations used Travel cases to diagnose errors. Full-release coverage therefore includes development exposure.</p><p>In the lab’s designated holdout partition, PCMS solved <b>867/1,242 travelers</b> and <b>47/180 groups</b>. These partition labels belong to this project.</p></article>
+<article><h3>How we priced MAGE</h3><p>A stopped eight-group pilot logged 452 completed Qwen calls on Polza’s Chutes FP8 route. ₽121.23 for 3.398M tokens implies <b>₽35.68 per million</b>. Applying that rate to the paper’s 1.978M tokens per group gives <b>≈₽70.57 per group</b>.</p><p>The pilot capped actions at 12. Its input/output mix may differ from a full run. Using the lowest and highest effective rates across those eight groups gives <b>₽49–109 per group</b>. The authors ran on A100 GPUs with vLLM.</p></article></div>
+<footer>PCMS usage includes recorded requests across attempts. Published MAGE results use the authors’ agent and infrastructure. <a href="https://arxiv.org/html/2606.06090v2#S4">MAGE experimental setup</a></footer></section>
+<section class="slide" id="search" data-name="Transfer to web search"><p class="over">Transfer hypothesis · Progressive Web Search</p><h2>Entity lookup is a plausible fit for search</h2>
+<p class="lead">A later question may refer to a person discovered on an earlier page. A concept can link that person to the exact passage that named them.</p>
+<div class="lane"><strong>Why it could help</strong><p>A search adapter could pass a source passage and its URL as evidence. Querying the person’s concept could recover the passage after several intervening searches.</p></div>
+<div class="lane"><strong>Where it breaks</strong><p>Two people may share a name, or two pages may derive from the same mistaken source. A high relevance score measures fit to the query. It gives no independent check on the page’s authority.</p></div>
+<div class="lane"><strong>Expected result</strong><p>On locked search chains, more final answers should pass when a later query needs an earlier passage. Audit whether the right passage reached the actor and whether its answer used that passage correctly.</p></div>
+<footer>Published MAGE search success is 56.56%. The final query determines task success. PCMS transfer remains an experiment. <a href="https://arxiv.org/html/2606.06090v2#S4">MAGE, Table 3</a></footer></section>
+<section class="slide" id="math" data-name="Transfer to math"><p class="over">Transfer hypothesis · Formal reasoning</p><h2>A retrieved lemma still needs a valid proof</h2>
+<div class="pair"><article><h3>Where memory could help</h3><p>Suppose an earlier step establishes that a matrix is real and symmetric. A later diagonalization step needs both conditions. A source-linked record could return the exact assumptions alongside the lemma.</p><p class="note">Illustrative example. Testing would require an adapter that exposes prior derivations and their verification status.</p></article>
+<article><h3>Where the actor can still fail</h3><p>Two formulas can look alike while their assumptions differ. A renamed variable can hide an applicable lemma. The actor may also retrieve the right statement and still apply it incorrectly.</p><p><strong>Expected result:</strong> fewer missing-premise errors on tasks that reuse earlier results. An unchanged final-answer score despite better premise recall would point to a reasoning bottleneck.</p></article></div>
+<footer>Published MAGE math success is 42.50%. The final problem determines task success. PCMS has no full math score in this evaluation. <a href="https://arxiv.org/html/2606.06090v2#S4">MAGE, Table 3</a></footer></section>
+<section class="slide" id="other" data-name="Shopping and physics"><p class="over">Other MemoryArena tasks</p><h2>What else should transfer?</h2>
+<div class="pair"><article><h3>Bundled shopping</h3><p><strong>Closest structural fit.</strong> A later item can depend on the exact variant purchased earlier. A receipt can bind the product ID to the selected variant and price.</p><p><strong>Test.</strong> Count wrong-variant purchases after an earlier receipt exists. A gain in fully correct bundles would show that accurate recall carried through to the purchase.</p><p class="note">MAGE published bundle success: 39.33%.</p></article>
+<article><h3>Sequential physics</h3><p><strong>Conditional fit.</strong> An earlier result may carry a quantity, its units and a reference frame. Retrieving the value alone can produce a dimensionally plausible but wrong answer.</p><p><strong>Test.</strong> Track whether the actor received the units and assumptions, then score the final problem. Missing context and incorrect subsequent calculations have different remedies.</p><p class="note">MAGE published final-problem success: 65.00%.</p></article></div>
+<footer>These are hypotheses for the Travel-tested PCMS configuration. <a href="https://memoryarena.github.io/">MemoryArena task descriptions</a> · <a href="https://arxiv.org/html/2606.06090v2#S4">MAGE, Table 3</a></footer></section>
+<section class="slide dark" id="experiment" data-name="A fair transfer test"><p class="over">Proposed experiment</p><h2>Can the same memory improve a second domain?</h2>
+<p class="lead">Start with progressive web search. Freeze the Travel writer, router, Jev threshold and packing budget before inspecting scored traces.</p>
+<p><b>Paired design.</b> Run both end-to-end systems on the same unseen chains. Match the backbone and route, environment, tool access, evaluator and action limit. Log every model call, including Jev, and measure elapsed time at equal concurrency.</p>
+<p><b>Proposed success criterion.</b> Higher final-query success with a paired 95% interval above zero, lower average cost per chain and mean runtime within 10% of MAGE. Set the sample size and timing margin before running. Report progress and evidence delivery alongside success.</p>
+<p class="note">A separate comparison using the same actor with and without PCMS recall would estimate memory’s contribution. The existing Travel result motivates these tests.</p>
+</section>
+<section class="slide" id="sources" data-name="Evidence and references"><p class="over">References</p><h2>Where the evidence comes from</h2>
+<div class="lane"><strong>PCMS results</strong><p>Full Travel release, 11 lab runs, 270 unique groups and 1,869 travelers. The cohort includes two implementation updates. The released MAGE scorer reproduced the scores from the saved PCMS itineraries. <a href="travel-270-groups-20261206.json">Benchmark scores</a> · <a href="PCMS-Research-Paper-ICML2027.pdf">Research paper</a></p></div>
+<div class="lane"><strong>PCMS mechanism</strong><p>Final run source snapshot, modules <code>black_box_memory.py</code>, <code>jev.py</code> and <code>pcms_travel.py</code>. Group 018 evidence comes from its memory reads, tool actions and evaluator output. <a href="https://github.com/Ishikawwwa/PCMS">Project repository</a></p></div>
+<div class="lane"><strong>MAGE</strong><p><i>Beyond Semantic Organization</i>, §3 and Table 3, Qwen3.6-27B. <a href="https://arxiv.org/html/2606.06090v2">Paper</a> · <a href="https://github.com/Komorebi660/MAGE">Author implementation</a> · <a href="https://github.com/Komorebi660/MAGE/blob/main/benchmark/parse_results.py">Metric aggregation</a></p></div>
+<div class="lane"><strong>Benchmark</strong><p>He et al., <i>Benchmarking Agent Memory in Interdependent Multi-Session Agentic Tasks</i>. <a href="https://proceedings.mlr.press/v306/he26am.html">MemoryArena paper</a></p></div>
+</section></main>
+<nav aria-label="Presentation controls"><div class="rail" aria-hidden="true"></div><select id="jump" aria-label="Jump to slide"></select><span id="pos" aria-live="polite"></span><button id="prev" title="Previous slide (left arrow)">Back</button><button id="next" title="Next slide (right arrow)">Next</button></nav>
+<script>
+const slides=Array.from(document.querySelectorAll('.slide'));
+const jump=document.querySelector('#jump'),prev=document.querySelector('#prev'),next=document.querySelector('#next');
+let current=0;
+slides.forEach((s,i)=>jump.add(new Option(s.dataset.name,String(i))));
+function render(){
+  const index=slides.findIndex(s=>s.id===location.hash.slice(1));current=index<0?0:index;
+  slides.forEach((s,i)=>s.classList.toggle('active',i===current));
+  jump.value=String(current);prev.disabled=current===0;next.disabled=current===slides.length-1;
+  document.querySelector('#pos').textContent=(current+1)+' / '+slides.length;
+  document.querySelector('.rail').style.width=((current+1)/slides.length*100)+'%';
+  window.scrollTo(0,0);
+}
+function go(i){if(i>=0&&i<slides.length)location.hash=slides[i].id}
+prev.onclick=()=>go(current-1);next.onclick=()=>go(current+1);jump.onchange=()=>go(Number(jump.value));
+window.addEventListener('hashchange',render);
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='SELECT')return;
+  const dest={ArrowLeft:current-1,PageUp:current-1,ArrowRight:current+1,PageDown:current+1,Home:0,End:slides.length-1}[e.key];
+  if(dest!==undefined){e.preventDefault();go(dest)}
+});
+document.documentElement.classList.add('enhanced');render();
+</script></body></html>

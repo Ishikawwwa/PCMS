@@ -1,0 +1,322 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage[preprint]{icml2027}
+\usepackage{amsmath,amssymb}
+
+\newcommand{\PCMS}{\textsc{PCMS}}
+\newcommand{\MAGE}{\textsc{MAGE}}
+\newcommand{\Jev}{\textsc{Jev}}
+\newcommand{\pack}{\operatorname{Pack}}
+\newcommand{\key}{\operatorname{key}}
+\renewcommand{\today}{7 December 2026}
+\icmltitlerunning{Per-Concept Memory Subspaces}
+
+\begin{document}
+\twocolumn[
+  \icmltitle{Per-Concept Memory Subspaces for Multi-Session Agents}
+  \begin{icmlauthorlist}
+    \icmlauthor{PCMS Research Project}{draft}
+  \end{icmlauthorlist}
+  \icmlaffiliation{draft}{Research draft for colleague review}
+  \icmlkeywords{Agent memory, execution state, retrieval, multi-session agents, MemoryArena}
+  \vskip 0.3in
+]
+% The circulation draft uses a project byline until the author list is supplied.
+\makeatletter
+\def\icmlcorrespondingauthor@text{the project team}
+\makeatother
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+An agent acting across sessions often needs the exact outcome of a prior action, including who it concerns and whether that outcome still holds. We present Per-Concept Memory Subspaces (\PCMS), an event-sourced memory that indexes verbatim evidence by concept, maintains subject-linked views of current state, and uses clause-level retrieval to recover evidence missed by whole-request ranking. On the full 270-group MemoryArena Travel Planning release, the end-to-end \PCMS{} system passed 1,288 of 1,869 traveler sessions (68.91\%) and solved all travelers in 67 groups (24.81\%). Rescoring every saved itinerary with the released \MAGE{} evaluator reproduced these scores. The published \MAGE{} results with the same named Qwen3.6-27B backbone are 53.51\% and 15.19\% in a separate experiment. We specify the mechanism, analyze its retrieval behavior, and identify the controls needed to isolate the contribution of memory.
+\end{abstract}
+
+\section{Introduction}
+Consider a planning agent that has selected a hotel for one traveler. The next traveler asks to stay at the same hotel. The answer depends on what the agent actually selected. A semantically similar note about a candidate hotel may be accurate as a record of the search and still be unusable for the next action. When different travelers share a city, hotel category, or date, the agent must recover the selection attached to the right person and slot.
+
+MemoryArena tests this kind of dependency in tasks whose sessions build on prior actions and observations \citep{he2026memoryarena}. \MAGE{} treats the problem as managing an execution path. It keeps recent observations, summaries of completed segments, and hints from previously explored branches. It can revisit an earlier boundary when validation fails \citep{chen2026mage}. Our approach addresses a complementary question. Can the agent recover a specific decision by following its subject and scope, even when the decision lies far back in the interaction history?
+
+\PCMS{} combines three mechanisms. It retains the original evidence while assigning records to concept indexes. It uses a subject-linked row identity to distinguish current values from superseded values. It reads a request as a whole, then checks individual references for missing evidence before constructing the actor prompt. The source record remains the common unit across writing, state updates, relevance judgments, and prompt delivery.
+
+The method is designed for later requests that depend on identifiable prior facts. A user requirement, a tool observation, and an actor's proposed action provide different kinds of evidence. A memory system should preserve those distinctions, even if all three discuss the same object. Our evaluation covers all released Travel groups, and the saved traces let us examine both what the memory returned and what the actor did with it.
+
+\section{Problem setup}
+\label{sec:setup}
+One task contains a sequence of sessions indexed by $t$. The actor receives a request $q_t$, task-local state, and tools that return observations. The adapter exposes evidence events from completed sessions to memory. At the start of session $t$, memory produces a text block $m_t$ with at most $B$ tokens. The actor can use $m_t$ throughout that session. Session state and current observations remain available through the normal agent loop.
+
+We distinguish the session index $t$ from the evidence step $\tau$. The latter increments per committed event. Memory starts empty for each independent task. A record can refer back to any event in that task's visible prefix. In Travel, the adapter writes the user's request and the ordered tool observations that changed the itinerary. It reads memory once per follow-up traveler, prior to the first model action in that session. The actor sees the base itinerary directly. Section~\ref{sec:adapter} describes the boundary between the generic memory and the task adapter.
+
+\begin{figure*}[t]
+\centering
+\setlength{\tabcolsep}{6pt}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.18\textwidth}c
+  >{\raggedright\arraybackslash}p{0.23\textwidth}c
+  >{\raggedright\arraybackslash}p{0.21\textwidth}c
+  >{\raggedright\arraybackslash}p{0.15\textwidth}@{}}
+\toprule
+\textbf{Evidence events} && \textbf{Memory state} && \textbf{Reader} && \textbf{Actor} \\
+\midrule
+Prior requests and ordered state changes &
+$\rightarrow$ & Verbatim records, concept indexes, and current rows &
+$\rightarrow$ & Route the request, judge records, fill clause gaps &
+$\rightarrow$ & Act with the packed evidence and live state \\
+\bottomrule
+\end{tabular}
+\caption{The adapter emits evidence at a session boundary. The reader uses the next request to select records from the current memory snapshot. The actor's subsequent state changes provide evidence for later sessions.}
+\label{fig:flow}
+\end{figure*}
+
+\section{Memory representation}
+\label{sec:representation}
+\paragraph{Events and records.}
+An event $e=(u,k,x,h)$ has a unique ID $u$, source kind $k$, raw text $x$, and an optional subject $h$ supplied by the adapter. The writer emits zero or more records. We represent a record as
+\begin{equation}
+  r=(i,u,\tau,x_j,C,\sigma,K,o).
+\end{equation}
+Here $i$ is a unique record ID derived from $u$ and the extraction index, $x_j$ is a literal span of $x$, $C$ is a nonempty set of concept labels, and $\sigma$ is the status. The optional key $K$ identifies a current-state row. For ordered tool events, $o$ can carry the span's order within the event. The archived journal stores the original event and the validated extraction. One event can support more than one record, and one record can occur in multiple indexes.
+
+\paragraph{Concept subspaces.}
+At cutoff $\tau$, a concept $c$ indexes the records visible by that cutoff:
+\begin{equation}
+  I_\tau(c)=\{ r \mid r.\tau\le \tau,\ c\in r.C \}.
+\end{equation}
+The index is a collection of record references from which the reader can select candidates. Its contents overlap with other concept indexes where a record is relevant to multiple entities or topics. The evaluated reader computes relevance on demand over source text.
+
+\paragraph{Subject-linked rows.}
+Structured records have a table owner $a$, a subject $s$, and a field or scope $f$. The row key is $K=(a,s,f)$. The owner is a concept that groups related rows. The subject identifies whose state the row represents. A shared table for accommodations can therefore distinguish Amelia's day-two accommodation from Maria's day-two accommodation. For a requirement, $f$ includes a normalized constraint family and its scope. For example, startup latency and steady-state latency can share the same family while preserving distinct bounds. Numerical ranges belong in the quoted value. The subject link is part of the key, so changes for one entity leave another entity's row intact.
+
+\paragraph{Current state.}
+Records can be \emph{confirmed}, \emph{considered}, \emph{proposed}, or \emph{withdrawn}. Confirmed records include explicit requirements and observations. A confirmed requirement records what was requested. A confirmed selection records what the tool observed. Task satisfaction is evaluated separately. For a structured key, the snapshot selects the newest eligible update:
+\begin{equation}
+  V_\tau(K)=\operatorname*{arg\,max}_{\substack{r.\tau\le \tau,\ \key(r)=K\\
+                  r.\sigma\in \{\mathrm{confirmed,withdrawn}\}}}
+                  (r.\tau,r.o).
+  \label{eq:current}
+\end{equation}
+A missing source order comes before explicit source orders. Conflicting writes at the same evidence step require an ordered pair from the same source. The newest withdrawal replaces the previous current value and is excluded from confirmed recall. Unstructured confirmed records remain eligible when visible. Historical values remain in the journal and can be inspected with an earlier cutoff.
+
+\section{Memory writes}
+\label{sec:write}
+\subsection{Annotating and validating an event}
+Tool events split into nonempty lines in observed order. Other evidence splits at line breaks and sentence boundaries defined by punctuation, whitespace, and an uppercase next token. The writer numbers the nonempty spans and sends up to six per call to Qwen3.6-27B. It provides known concept labels, current row keys, known constraint families, source kind, and any trusted subject. The model emits JSON metadata that refers to numbered spans. The implementation uses the source span itself for the record text, which preserves exact option IDs and numerical values.
+
+Before a record can enter memory, the implementation checks span membership, concept labels, key structure, subject links, and conflicts. The supplied adapter subject takes precedence over a model-generated row subject. The writer can attach several distinct constraints to one span when they have separate properties or scopes. A bare attempted action cannot confirm or withdraw an outcome. The memory checks the complete proposed batch against the existing state before making it visible.
+
+\subsection{Repair and persistence}
+The writer first stages the raw event. If output parsing or validation fails, it asks for one corrected extraction with the validation error and smaller batches of up to three spans. If that repair also fails validation, it stores the original spans as unstructured evidence under the supplied subject or a generic evidence concept. This preserves literal text while giving up the affected row structure. Provider transport retries use a separate path from schema repair.
+
+After validation, the writer appends the event and extraction to the journal by replacing a staged file. Reopening the journal reconstructs the confirmed state and concept indexes in order. An already committed event ID can be reused with matching evidence. A conflicting ID raises an error, and an unresolved staged event must be reconciled before appending a later event. This supports recovery from interrupted writes. A checkpoint in the adapter also records execution progress and environment state.
+
+\begin{algorithm}[t]
+\caption{Observe a source event}
+\label{alg:observe}
+\begin{algorithmic}[1]
+\REQUIRE Event $e$, journal $J$, current catalog $D$
+\IF{$e$ is already committed with matching content}
+  \STATE \textbf{return} previously committed records
+\ENDIF
+\STATE Stage $e$ and enumerate original spans
+\STATE Ask writer for span metadata in batches of six
+\STATE Validate metadata and construct source records
+\IF{validation raises an error}
+  \STATE Retry with error details and batches of three
+  \IF{repair raises a validation error}
+    \STATE Build source-linked unstructured records
+  \ENDIF
+\ENDIF
+\STATE Commit $e$ and its extraction together
+\STATE Update indexes and current rows
+\end{algorithmic}
+\end{algorithm}
+
+\section{Reading memory}
+\label{sec:read}
+\subsection{Whole-request routing and ranking}
+The router receives $q_t$ and a catalog of visible concepts, their recent evidence, table rows, and row subjects. The catalog can include aliases recorded by the underlying journal. This writer uses concept-name reuse and does not add a separate alias extraction pass. The router returns existing concept labels and optional dependencies expressed as subject--table pairs. The reader rejects dependency pairs absent from the row-subject catalog. It then adds valid dependency subjects to the routed concept set $C_q$.
+
+For each routed concept, the reader forms the pool
+\begin{equation}
+  A_\tau(c)= I_\tau(c) \cap A_\tau,
+\end{equation}
+where $A_\tau$ contains visible confirmed records whose key is absent or whose record equals $V_\tau(K)$. \Jev{} evaluates $q_t$, $c$, and up to 12 candidate records in one request. It returns a yes-probability for each record ID in response to a relevance question. The question asks whether the evidence directly supplies a fact needed by the query about that concept and whether its qualifiers match. If several concepts retrieve the same ID, the reader uses
+\begin{equation}
+  s(r,q_t)=\max_{c:\, r\in A_\tau(c),\ c\in C_q} j(q_t,c,r).
+\end{equation}
+Records with $s>0.5$ qualify and are ranked by descending score. The probability measures query relevance. Verification of factual truth or task satisfaction requires other evidence.
+
+\subsection{Packing and dependency priority}
+\label{sec:pack}
+Before packing the whole-request result, the reader promotes the first selected record for each validated subject--table pair. It removes duplicate IDs and repeated renderings with the same subject, status, and source text. It renders each remaining candidate with its status, optional subject, literal quote, and record ID.
+
+Let $T$ count tokens with the configured tokenizer and $\ell(r)$ be a rendered evidence line. For each candidate in order, the reader adds the line if
+\begin{equation}
+  T(m\mathbin{\|}\ell(r))\le B ,
+\end{equation}
+where $\|$ is concatenation with a newline when needed. Otherwise it continues with the next candidate. The selected \texttt{jev-gap-fill} reader keeps whole quotes. Longer source records can therefore be skipped in favor of shorter ones. The budget limits this rendered memory block. It does not bound the router's catalog, the actor's current-session input, or the total token cost of retrieval.
+
+\subsection{Checking clause coverage}
+Whole-request ranking can favor a strong record needed by one part of a request and omit a weaker-looking record needed by another. \PCMS{} splits the request with the text-span procedure and asks the router to link numbered clauses that depend on earlier evidence to known concepts. Each clause is checked using the same relevance judge and threshold.
+
+For a linked clause, the reader judges records already delivered by the whole-request pass first. A qualifying record becomes a retained anchor for that clause. If no delivered record qualifies, the reader judges the remaining confirmed candidates from the linked concepts. It keeps the highest-scoring qualifying record as a possible addition. If there are additions, the reader repacks with clause anchors first, then additions, then the original delivered and ranked candidates in that order. Packing still enforces the same budget. If no additions qualify, the original context is returned. Algorithm~\ref{alg:recall} summarizes this procedure.
+
+\begin{algorithm}[t]
+\caption{Recall with clause coverage checks}
+\label{alg:recall}
+\begin{algorithmic}[1]
+\REQUIRE Request $q$, snapshot $S_\tau$, token cap $B$
+\STATE Route $q$ to known concepts and dependencies
+\STATE Rank eligible records per concept using \Jev
+\STATE Combine scores and retain IDs above $0.5$
+\STATE $m_0 \gets \pack(\text{ranked IDs}, B,\text{dependencies})$
+\STATE Link evidence-dependent clauses to concepts
+\STATE $H\gets [\,],\ G\gets [\,]$
+\FOR{each linked clause, in request order}
+  \STATE Find its best qualifying record among delivered IDs
+  \IF{a qualifying delivered record exists}
+    \STATE Append it to $H$
+  \ELSE
+    \STATE Judge the remaining eligible records for the clause
+    \STATE Append the best qualifying ID to $G$, if any
+  \ENDIF
+\ENDFOR
+\IF{$G$ is empty}
+  \STATE \textbf{return} $m_0$
+\ENDIF
+\STATE $L \gets H \mathbin{\|} G \mathbin{\|} \mathrm{delivered}(m_0) \mathbin{\|} \mathrm{ranked}$
+\STATE \textbf{return} $\pack(\mathrm{dedup}(L),B)$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Failures and cost of retrieval.}
+In the later code version, malformed whole-request routing falls back to literal matches against known concept labels and aliases, or all catalog concepts if no labels match. A malformed clause route returns $m_0$. An empty snapshot returns empty recall. If concept $c$ has $n_c$ eligible records, the whole-request ranking uses $\sum_{c\in C_q}\lceil n_c/12\rceil$ \Jev{} calls for nonempty pools. Clause checking adds calls proportional to the sizes of its delivered and uncovered pools. Overlapping indexes can make a record participate in several calls. The current snapshot is rebuilt from the stored prefix and catalog construction can grow with the number of records and rows. These costs matter as task histories grow.
+
+\section{Agent integration}
+\label{sec:adapter}
+The Travel adapter uses released MemoryArena Travel data and the MAGE Travel runtime's tools. Each new traveler gets a session initialized from the base itinerary. The actor receives the base request and plan, the new request, the memory block, the current itinerary state, tool descriptions, the last four actions, and an action-progress summary. It emits one tool call at a time. The actor has at most 40 action steps per traveler. The evaluated configuration included feedback about repeatedly empty searches and disabled the separate checklist prompt. The actor can replace a selection by calling the appropriate tool again and signals completion with \texttt{Finish}.
+
+At the end of a non-final traveler session, the adapter writes the request and a separate event for state changes, when present. Tool evidence carries the actor identity, action name, and observed result. A search result that caused no itinerary change is not written by this adapter. Inherited values are visible in the base state but may be absent from an individual's saved selection history. This distinction creates a predictable retrieval failure when a later request asks for a prior traveler's effective value and the adapter has emitted only changes.
+
+The actor, memory writer, and router use Qwen3.6-27B in the Polza configuration. \Jev{} is the independent relevance model. The Travel adapter knows about travelers, itinerary slots, tools, and how to serialize tool evidence. The memory core operates on event types, optional subject identity, inferred concepts, and row keys. Using the same core elsewhere requires that an adapter expose the evidence a later request might need.
+
+\section{Evaluation}
+\subsection{Protocol and metrics}
+The pinned Group Travel Planning release contains 270 groups, 1,869 follow-up travelers, and 45 base-template families. Each group uses a separate memory journal. We ran Qwen3.6-27B on the Polza Chutes FP8 route and used a memory budget of 1,024 tokens. The benchmark scorer compares requested changes, as represented in the reference plans relative to the base plan, with each saved prediction. Reference answers enter scoring after the agent run. We independently applied the pinned released \MAGE{} scorer to all saved itineraries. The resulting traveler and group flags matched every saved result.
+
+Let $n_g$ be the number of travelers in group $g$, and $y_{gt}\in\{0,1\}$ indicate whether the released scorer passes traveler $t$. We use
+\begin{align}
+  \mathrm{PS}_{\mathrm{pooled}} &=
+       \frac{\sum_g\sum_{t=1}^{n_g}y_{gt}}{\sum_g n_g},\\
+  \mathrm{SR} &= \frac{1}{G}\sum_g\prod_{t=1}^{n_g}y_{gt}.
+\end{align}
+The unweighted mean of within-group progress is 68.71\% for \PCMS. A stricter sensitivity analysis requiring a \texttt{Finish} marker in addition to passing the scorer removes 16 passing travelers and four fully solved groups. Both primary metrics retain the released scoring semantics.
+
+\begin{table*}[t]
+\centering
+\caption{MemoryArena Group Travel Planning. \MAGE{} scores are from Table 3 of \citet{chen2026mage}. \PCMS{} counts come from the 270-group local cohort and were verified by rescoring. Cost uses recorded \PCMS{} charges and an equivalent Polza estimate for \MAGE.}
+\label{tab:results}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Measure & \PCMS{} lab cohort & \MAGE{} published or estimated & Difference \\
+\midrule
+Traveler progress & 68.91\% (1,288/1,869) & 53.51\% published & +15.40 pp \\
+Full-group success & 24.81\% (67/270) & 15.19\% published & +9.62 pp \\
+Mean tokens per group & 1.274M recorded & 1.978M published & \\
+Mean inference cost per group (RUB) & 43.70 recorded & 70.57 estimated & \\
+Inference cost for 270 groups (RUB) & 11,798.58 recorded & 19,054 estimated & \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Published reference and version exposure}
+Table~\ref{tab:results} compares the local end-to-end result with the paper's Qwen3.6-27B row. \MAGE{} used vLLM on A100 GPUs. The \PCMS{} lab used a hosted FP8 route and its own actor loop. The comparison therefore measures a difference between two reported systems under different conditions. The released \MAGE{} aggregation script pools traveler outcomes. Its published 53.51\% cannot be reconstructed as a rounded integer fraction over the local 1,869 travelers, and we lack the corresponding per-traveler paper outputs. We use 53.51\% as the published reference.
+
+The full \PCMS{} cohort combines 11 batches and includes cases from base-template families exercised during development. Twenty groups ran before we added routing fallback for malformed model output. A later Jev client change broadened the accepted response identifiers. The final versions of both audited modules cover 216 groups (1,043/1,486 travelers and 60/216 fully solved groups). These 216 include a retrospective subset of 120 groups from 20 template families for which we found no pre-cohort worker attempts in the audited benchmark logs. On that subset, 566/830 travelers (68.19\%) and 27/120 groups (22.50\%) passed. Changes in case mix prevent a causal interpretation of differences across code versions.
+
+\subsection{Inference cost}
+The local usage ledger records 344.11 million tokens and 11,798.58 RUB, including Jev. Pricing and token totals are missing for 540 usage entries. We estimate a Polza-equivalent cost for the published \MAGE{} workload by multiplying 1.978 million tokens per group by the effective rate of 35.68 RUB per million tokens from an earlier pilot on the same hosted route. The pilot recorded 452 completed Qwen calls, used a 12-action limit, and was stopped. Its lowest and highest group rates imply an approximate range of 49--109 RUB per group at the published workload. The estimate depends on the token mix of the pilot. Establishing an efficiency advantage requires matched billing and elapsed times.
+
+\section{Trace analysis}
+\subsection{An exact cross-session reference}
+In group 018, Maria asked to stay at the same place as Amelia on day two. The first read of Maria's session delivered one source record, \texttt{tool-output-0:3}, in 176 tokens. It contained Amelia's earlier hotel selection with the exact option ID. At actor step 3 of Maria's session, the tool log shows \texttt{SelectHotel} called with that ID and day two. The grader passed Maria and failed Amelia. The observed selection provided usable evidence about what Amelia did, independently of whether her overall plan satisfied her own request.
+
+\subsection{Evidence recovered by the clause pass}
+Group 167 illustrates the second retrieval pass. Henry wanted to stay with Joey on day one and included several other travel dependencies in the same request. The whole-request read delivered six records, including Joey's breakfast, while his hotel selection was absent. The clause check gave hotel record \texttt{tool-output-0:1} a relevance score of 0.82. Repacking delivered that record and all six earlier records in 793 tokens. Henry used the retrieved hotel ID on day one and passed the grader. This trace isolates a change in the prompt attributable to the extra retrieval pass. A rerun without that pass would be needed to estimate its effect on Henry's score.
+
+\subsection{Budget and observability}
+We examined the saved memory reads for the 1,599 sessions after the first traveler of each group. The median delivered block was 805 tokens, and the mean was 695.5. Twenty-two reads delivered empty context. In 926 reads, at least one ID from the logged final packing input was absent from the delivered list. That difference includes intentional duplicate suppression as well as budget omissions. It measures the difference between selecting and delivering evidence. It does not identify whether the omitted record was necessary to solve the task.
+
+The logs expose four checkpoints for failure analysis. A needed fact may be absent from the event journal, assigned to a concept or row that the router misses, selected but dropped during packing, or delivered and misused by the actor. For stored state, earlier snapshots can show when a value was superseded and which event supplied the replacement. For the actor, read logs and action observations can show whether the delivered identifier was used. A trace demonstrates the sequence that occurred. An intervention is required to show whether the outcome would have changed without the retrieved fact.
+
+\section{Related work and discussion}
+\paragraph{Execution paths and addressed state.}
+\MAGE{} represents the execution trace in a two-layer tree. Grow adds raw action--observation pairs, Compress summarizes completed segments, Maintain checks boundary state, and Revise can restore an earlier boundary \citep{chen2026mage}. \PCMS{} maintains evidence collections and current rows and reads them by the concepts and references in the request. This gives it a way to retrieve a single earlier decision directly. The actor can replace a selection when the environment allows it. Checkpoints serve a separate purpose, resuming after interrupted execution.
+
+\paragraph{Structured retrieval.}
+HippoRAG~2 uses a graph linking passages and relationships for associative retrieval \citep{gutierrez2025hipporag}. Mem0 extracts, consolidates, and retrieves conversational memory, with a graph-based extension \citep{chhikara2025mem0}. Our empirical question is whether subject-linked state and clause coverage help when an agent must recover an exact action outcome from several plausible records. A flat store using the same writer, \Jev{} model, and token budget can test the value of concept routing. Additional controls can remove row versioning or clause coverage one at a time.
+
+\paragraph{Transfer hypotheses.}
+In progressive web search, a later query may depend on the exact name or date found on an earlier page. A generic adapter could retain a source passage and URL. The prediction is higher delivery of the needed passage and higher final-query success on chains with an explicit reference to earlier findings. Conflicting pages and ambiguous names make identity resolution and source quality important. In formal mathematics the corresponding unit is a prior result with its premises. Better recall of a lemma may reduce missing-premise errors, while proof validity still depends on the actor's application of the result. Physics adds units and reference frames. Bundled shopping is structurally closer to Travel when one purchase depends on an earlier product variant or receipt. We report full benchmark results for Travel Planning.
+
+\paragraph{Confirmatory comparison.}
+Run released \MAGE{} and a frozen \PCMS{} snapshot on the same cases, data version, model endpoint, tool environment, and scorer. Record each actor's action and revision limits. Compare paired full-group success with uncertainty estimated across base-template families and record actual billed cost and wall time at equal concurrency. A fixed-actor reconstruction with recall disabled, flat retrieval, and the complete \PCMS{} reader would estimate the memory-specific contribution. Pair delivery metrics with tool outcomes so that improved retrieval and improved execution can be observed independently.
+
+\section{Conclusion}
+\PCMS{} gives a multi-session agent access to source records indexed by the concepts and current state they describe. Subject-linked keys keep different entities' updates distinct. Clause checks can recover records that whole-request ranking did not deliver. The full Travel evaluation shows higher scores than the published \MAGE{} reference and provides traces that support mechanism-level analysis. Whether the advantage survives matched execution conditions and generalizes to a second domain remains the central empirical question.
+
+\section*{Impact Statement}
+Source-linked memory can help users inspect why an agent reused a prior decision. Retaining full evidence also increases the responsibility to control access and retention in deployments with personal or confidential data. A confirmed record may preserve a mistaken action. Deployment decisions should account for the difference between observing a selection and verifying its correctness.
+
+\section*{AI Disclosure Statement}
+Qwen3.6-27B and TypeSafe Jev are part of the evaluated method. Generative AI assisted with experimental design, implementation, analysis, and drafting. The score audit used the released scorer on archived predictions and the pinned benchmark references.
+
+\bibliographystyle{icml2027}
+\bibliography{references}
+
+\appendix
+\section{Implementation and replication details}
+\label{app:implementation}
+\paragraph{Module boundaries.}
+\texttt{black\_box\_memory.py} defines the writer, router, \texttt{jev-gap-fill} reader, and source-quote packer. \texttt{live\_memory.py} implements the evidence journal, validation, and catalog construction. \texttt{memory.py} defines the record and snapshot structures, including current rows. \texttt{jev.py} batches per-concept judgments and validates IDs and scores. \texttt{pcms\_travel.py} adapts Travel tool observations to evidence events, injects memory into the actor input, and keeps a checkpoint with the environment snapshot, in-flight action, current history, and prior results. The \href{https://github.com/Ishikawwwa/PCMS}{project repository} contains the lab implementation.
+
+\paragraph{Prompt and response contracts.}
+The writer accepts numbered spans and returns a \texttt{records} list whose entries give span index, concepts, status, optional table, optional row, optional subject, and optional constraint family. The whole-request router returns \texttt{concepts} and \texttt{dependencies}. Each dependency names a subject and table from the catalog. The gap router returns \texttt{clause\_links} containing clause number and concept label. The evaluated relevance client sends a state object with query, concept, and candidate-ID-to-record mapping. It requests one yes-probability per ID and rejects an unexpected ID set, model label, answer type, or score outside $[0,1]$. JSON operations such as writer and router use a 2,048-token output cap in the lab wrapper. Output truncated at the cap is treated as invalid. The 1,024-token actor memory budget is independent of that output cap.
+
+\paragraph{Example of row replacement.}
+Suppose a single group journal observes two people booking different hotels and a later replacement for one of them. The table owner can be shared. At the final cutoff, an eligible read of Amelia's row returns the later booking. The original source remains visible in the event journal, and a snapshot before its replacement would make it the current value again. Table~\ref{tab:rows} is illustrative.
+
+\begin{table}[h]
+\centering
+\caption{Illustrative current-row lookup at cutoff 3.}
+\label{tab:rows}
+\small
+\begin{tabular}{@{}rlll@{}}
+\toprule
+Step & Subject & Field & State at cutoff 3 \\
+\midrule
+1 & Amelia & Day 2 hotel & Superseded \\
+2 & Maria & Day 2 hotel & Current \\
+3 & Amelia & Day 2 hotel & Current \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Recorded configurations and audit inputs.}
+The evaluation uses the following pinned versions.
+\begin{flushleft}
+\small
+Dataset revision\\
+\texttt{da1a37c8b19280e18627ca01cf368195a5e1d92e}\\
+Released MAGE scorer and runtime commit\\
+\texttt{ace693139dc43e8bdb3076da4127483b41a5060f}
+\end{flushleft}
+The cumulative cohort report lives in the lab run ending \texttt{164249-36d442}. The per-group \texttt{result.json} files contain predicted plans and binary outcomes. The memory-read files include pre-packing and delivered IDs, context, and token count. The group 018 and 167 examples use attempt 1 in the final batch. The cost extrapolation uses MAGE pilot \texttt{080442-ac02aa}. The audit checks group-ID uniqueness, exact dataset coverage, and equality of recomputed and archived scores.
+
+\end{document}
