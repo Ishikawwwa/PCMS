@@ -6,6 +6,74 @@ const {estimateFinish, summarizeUsage, trackSearchRetries, retryClock} = require
 const {outcomeData, matrixCell, matchesCase, indexScores, searchActivity} = require("./lab.js");
 const {matchedFinals, replayLabel, searchGold} = require("./lab.js");
 const {applySearchRecovery, finalTargetStatus, entityScreenStatus, linkedFieldStatus, pilotGate} = require("./lab.js");
+const {webSearchDebug,debugYears,supportsDebugger} = require("./lab.js");
+
+test("Debugger requires saved Web Search subspace checkpoints", () => {
+  const online_protocol="online-persistent-subspaces-v2";
+  assert.equal(supportsDebugger({kind:"websearch",online_protocol}),true);
+  assert.equal(supportsDebugger({kind:"websearch"}),false);
+  assert.equal(supportsDebugger({kind:"travel",online_protocol}),false);
+});
+
+test("Debugger isolates the pre-question snapshot, discovery, prompt, and later tool hits", () => {
+  const turn=1,delivered_ids=["b"];
+  const entry=(id)=>({kind:"source",docid:id,text:"Document "+id});
+  const delta=(turn,entries)=>({session:{turn,entries},memberships:{}});
+  const deltas=[delta(0,{a:entry("a"),b:entry("b")}),delta(1,{c:entry("c")}),delta(2,{d:entry("d")})];
+  const events=[
+    {title:"Search question started",data:{turn,query:"Question two"}},
+    {title:"PCMS indexed intersections",data:{turn,discovery:{a:0,b:0.87},selected:["a","b"],
+      groups:[{verified:{intersection:["owner"]},passage_intersection:["a"]}]}},
+    {title:"Packed actor context",data:{turn,initial_ids:["a","b"],delivered_ids,tokens:22}},
+    {title:"Historical evidence retrieved",data:{turn,step:2,hits:{a:{}}}},
+    {title:"Historical evidence retrieved",data:{turn:2,step:2,hits:{d:{}}}},
+    {title:"Question scored",data:{turn,steps:2,answer:"Submitted",passed:false}},
+  ];
+  const actions=[{data:{turn:0,step:1}},{data:{turn,step:2,decision:{action:"recall"}}}];
+  const d=webSearchDebug({turn,deltas,events,actions});
+  assert.deepEqual([...d.prior.entries.keys()],["a","b"]);
+  assert.equal(d.delta,deltas[1]);
+  assert.deepEqual(d.ranked,[{id:"b",score:0.87},{id:"a",score:0}]);
+  assert.deepEqual([...d.owners],["owner"]);
+  assert.deepEqual([...d.shared],["a"]);
+  assert.deepEqual(d.packed,["b"]);
+  assert.deepEqual(d.omitted,["a"]);
+  assert.deepEqual([...d.hitsById],[["a",[2]]]);
+  assert.equal(d.answer,"Submitted");
+});
+
+test("Debugger resolves repeated action IDs, separates retries and links consecutive rejected searches",()=>{
+  const action=(step,argument,ok=false)=>({turn:0,step,decision:{action:"search",argument},
+    observation:ok?[]:{error:"Query already ran"}});
+  const actions=[action(1,"A  B",true),action(2,"a b"),action(2,"A B"),action(3,"a b"),
+    action(4,"A B C",true),action(5,"a b")];
+  const data=webSearchDebug({turn:0,actions});
+  assert.deepEqual(data.steps.map(s=>s.step),[1,2,3,4,5]);
+  assert.deepEqual(data.loop,{original:1,start:2,end:3,count:2});
+});
+
+test("Requirement scores stay within the initial read even without a turn on the Jev event",()=>{
+  const start=turn=>({title:"Search question started",data:{turn}});
+  const score=noul=>({title:"Jev relevance response",data:{
+    concept:JSON.stringify({owner:"A",requirement:"check"}),result:{answers:{p:{noul}}}}});
+  const events=[start(0),score(1),start(1),score(0),{title:"Packed actor context",data:{turn:1}},
+    score(0.7),start(2),score(0.5)];
+  const data=webSearchDebug({turn:1,events});
+  assert.deepEqual([...data.checks.get("p").values()],[{owner:"A",requirement:"check",score:0}]);
+});
+
+test("A suggested year check requires two returned documents and an explicit same-year constraint",()=>{
+  const query="Which school opened in the same year the museum opened?";
+  const prior={entries:new Map([
+    ["a",{docid:1,text:"--- School opened in 2024 ---\nThe school opened in 1990."}],
+    ["b",{docid:1,text:"The museum opened in 2001."}],
+    ["c",{docid:2,text:"The museum opened in 1998."}],
+  ])};
+  const data={query,prior,discovery:{},hitsById:new Map([["a",[1]],["b",[2]],["c",[3]]])};
+  assert.deepEqual(debugYears(data,2),[]);
+  assert.deepEqual(debugYears({...data,query:"When did the school and museum open?"},3),[]);
+  assert.deepEqual(debugYears(data,3).map(f=>f.year),["1990","1998"]);
+});
 
 test("A separately gated fresh cohort has no inline pilot and tracks retention", () => {
   const manifest = {rival_followup:true, preview_intersection:true, linked_fields:true, fresh_linked:true,
@@ -162,13 +230,36 @@ test("Held search recovery counts newly scored answers and usage exactly once", 
   assert.equal(matrixCell(row,1),"incorrect");
 });
 
+test("Recovered workers restore the overview while preserving other provider blocks", () => {
+  const hold={id:1,turn:0,step:5,remaining:2,checkpoint_sha256:"step"};
+  const other={...hold,id:2};
+  const run={id:"test",status:"blocked",managed:true,
+    manifest:{kind:"websearch",status:"blocked",workers:1,total_tasks:2,total_questions:4},
+    search:{phase:"blocked",workers:[],taskRows:[],blocked:[hold,other],questions:0,tasks:0,elapsed:100}};
+  const packet={run:"test",hold,row:{id:1,count:2,scores:[1]},worker:{id:1,turn:1,count:2,operation:"Retrying transient Polza failure"},
+    results:[{turn:0,passed:true}],delta:{questions:1,tasks:0}};
+  assert.equal(applySearchRecovery(run,{...packet,hold:{...hold,step:6}}),false);
+  assert.equal(run.status,"blocked");
+  assert.equal(run.search.phase,"blocked");
+  assert.equal(applySearchRecovery(run,packet),true);
+  assert.equal(run.status,"running");
+  assert.equal(run.search.phase,"Evaluating");
+  assert.equal(run.managed,false);
+  assert.equal(run.manifest.status,"blocked");
+  assert.deepEqual(run.search.blocked,[other]);
+  assert.equal(estimateFinish(run,[]),null);
+  packet.worker.operation="Reading PCMS";
+  assert.equal(estimateFinish(run,[]).remaining,100000);
+});
+
 test("A completed continuation contributes a single final only until the main report catches up", () => {
   const hold = {id:2,turn:0,step:4,remaining:2,checkpoint_sha256:"step"};
-  const run = {id:"test",manifest:{kind:"websearch"},search:{workers:[],taskRows:[],blocked:[hold],
+  const run = {id:"test",status:"blocked",manifest:{kind:"websearch",total_tasks:1},search:{workers:[],taskRows:[],blocked:[hold],
     questions:0,correct:0,tasks:0,success:0,known_rub:5}};
   const packet = {run:"test",hold,row:{id:2,count:2,scores:[0,1]},worker:null,
     results:[{turn:0,passed:false},{turn:1,passed:true}],delta:{questions:2,correct:1,tasks:1,success:1,known_rub:0.25}};
   assert.equal(applySearchRecovery(run,packet),true);
+  assert.equal(run.status,"finalizing");
   assert.equal(outcomeData(run).rows[0].final,true);
   assert.equal(run.search.success,1);
   assert.equal(run.search.known_rub,5.25);
@@ -480,6 +571,75 @@ test("search ETA uses completed questions and active wall time", () => {
   assert.equal(estimateFinish({...run,status:"paused"},[],0),null);
   run.search.phase="Downloading search indexes";
   assert.equal(estimateFinish(run,[],0).state,"estimating");
+});
+
+const {subspaceSnapshot,subspaceGraph,layoutSpaces}=require("./lab.js");
+
+function memoryFixture() {
+  const session={turn:0,docs:{x:"Full page"},entries:{
+    "x:0":{kind:"source",docid:"x",turn:0,text:"Alpha discovered the lake.",turns:[0]},
+    "x:1":{kind:"source",docid:"x",turn:0,text:"A source. ".repeat(120)+"Öland is an island.",turns:[0]},
+    "x:2":{kind:"source",docid:"x",turn:0,text:"Alphabet and Alphas.",turns:[0]},
+    "x:3":{kind:"source",docid:"x",turn:0,text:"The ALPHA project.",turns:[0]},
+    d0:{kind:"decision",turn:0,text:"An unverified decision about Alpha"}
+  }};
+  const added={r:{keys:["x:0"],concepts:["Alpha","Lake"],subject:"Alpha"}};
+  return [{session,memberships:{added,aliases:{Alpha:["Öland"]},inferred:{
+    "x:0":[[["Old"],"Old"]],"x:1":[[["Island","Öland [x]"],"Öland [x]"]]
+  }}},{session:{turn:1,reopened:["x"]},memberships:{retired:["r"]}}];
+}
+test("Subspaces preserve exact passage membership and full source text without promoting mentions to owners",()=>{
+  const delta=memoryFixture();
+  const early=subspaceSnapshot(delta,[],1);
+  assert.deepEqual([...early.spaces.get("Alpha").passages.keys()].sort(),["x:0","x:1","x:3"]);
+  assert.deepEqual([...early.spaces.get("Alpha").passages.get("x:1").owners],[]);
+  assert.deepEqual([...early.spaces.get("Alpha").passages.get("x:1").kinds],["mention"]);
+  assert.deepEqual([...early.spaces.get("Lake").passages.get("x:0").owners],["Alpha"]);
+  assert.deepEqual([...early.spaces.get("Öland [x]").passages.keys()],["x:1"]);
+  assert.ok(early.entries.get("x:1").text.endsWith("is an island."));
+  assert.equal(early.entries.get("x:2").labels.size,0);
+  assert.ok(early.archive.has("d0")&&!early.entries.has("d0"));
+  const final=subspaceSnapshot(delta);
+  assert.ok(!final.spaces.has("Old") && !final.spaces.has("Alpha") && !final.spaces.has("Lake"));
+  assert.deepEqual(final.entries.get("x:0").turns,[0,1]);
+  assert.deepEqual(early.entries.get("x:0").turns,[0]);
+  assert.deepEqual(delta[0].session.entries["x:0"].turns,[0]);
+});
+test("Revisiting a checkpoint hides later journal decisions, prompts and replaced rows",()=>{
+  const write=n=>({title:"Memory write committed",data:{evidence_id:"session-"+n,current_rows:{T:{field:{id:"r"+n}}},
+    memories:[{id:"r"+n,table:"T",row:"field",status:"confirmed",text:String(n),concepts:["Journal"]}]}});
+  const events=[write(1),write(1),write(2),{title:"Packed actor context",data:{turn:1,delivered_ids:["x:0"]}}];
+  const before=subspaceSnapshot(memoryFixture(),events,1);
+  assert.equal(before.directory.get("Journal").rows.length,1);
+  assert.equal(before.directory.get("Journal").rows[0].replaced,false);
+  assert.equal(before.packed.size,0);
+  const latest=subspaceSnapshot(memoryFixture().slice(0,1),events);
+  assert.deepEqual(latest.directory.get("Journal").rows.map(r=>r.replaced),[true,false]);
+  assert.equal(latest.journalThrough,2);
+  assert.equal(latest.through,1);
+  assert.deepEqual([...latest.packed.get("x:0")],[1]);
+  const graph=subspaceGraph(latest);
+  assert.ok(!graph.vertices.has("record:r1")&&graph.vertices.has("record:r2"));
+  assert.equal(graph.vertices.get("passage:x:2").links.length,0);
+  assert.equal(graph.vertices.get("concept:Journal").links.length,1);
+});
+test("The focused graph traverses shared witnesses only and never merges labels by document",()=>{
+  const snap=subspaceSnapshot(memoryFixture(),[],1);
+  const all=subspaceGraph(snap);
+  assert.equal(all.vertices.size,snap.spaces.size+snap.entries.size);
+  assert.equal(all.edges.length,6);
+  assert.equal(all.edges.filter(e=>e.mention).length,2);
+  const lake=subspaceGraph(snap,"concept:Lake");
+  assert.deepEqual([...lake.vertices.keys()].sort(),["concept:Alpha","concept:Lake","passage:x:0"]);
+  const shared=subspaceGraph(snap,"passage:x:1");
+  assert.equal(shared.center.links.length,3);
+  assert.equal(shared.edges.length,3);
+  assert.ok(shared.edges.every(({a,b})=>shared.vertices.has(a.key)&&shared.vertices.has(b.key)));
+  for(const graph of [all,lake,shared,subspaceGraph(snap,"passage:x:2")]){
+    const rect=layoutSpaces(graph,1.3);
+    assert.ok(rect.width>0 && rect.height>0);
+    for(const n of graph.vertices.values()) assert.ok(Number.isFinite(n.x+n.y));
+  }
 });
 
 const {activityRows,activityLabel,graphTasks,buildTaskGraph,taskGraphPage} = require("./lab.js");

@@ -10,6 +10,40 @@ from .subspace_writer import WRITE
 from .websearch_replay import records, snapshot_hash
 
 
+def test_recovery_batch_shares_only_search_runtime(monkeypatch, tmp_path):
+    from . import lab_recover_labels as lr
+
+    checked, loaded, resumed = [], [], []
+    runtime = (object(), object(), object())
+    monkeypatch.setattr(lr.rm, "validate_folder", lambda root, name: tmp_path)
+    monkeypatch.setattr(lr, "verified_config", lambda run, key: (None, None, {"turn": key}, {}))
+    monkeypatch.setattr(lr.w, "load_env", lambda file: None)
+    monkeypatch.setattr(lr.w, "read_json", lambda file: {"workers": 2})
+
+    def check(run, key, turn):
+        assert run == tmp_path and turn == key
+        if key < 0:
+            raise ValueError("unverified hold")
+        checked.append(key)
+
+    def load():
+        loaded.append(checked[:])
+        return runtime
+
+    monkeypatch.setattr(lr, "refusal", check)
+    monkeypatch.setattr(lr, "search_runtime", load)
+    monkeypatch.setattr(lr, "recover", lambda name, key, runtime: resumed.append((key, name, runtime)))
+    with pytest.raises(ValueError, match="distinct"):
+        lr.recover_batch("trial", [1, 1])
+    with pytest.raises(ValueError, match="unverified"):
+        lr.recover_batch("trial", [1, -2])
+    assert not loaded and not resumed
+    checked.clear()
+    lr.recover_batch("trial", [1, 2, 3])
+    assert loaded == [[1, 2, 3]]
+    assert sorted(resumed) == [(key, "trial", runtime) for key in [1, 2, 3]]
+
+
 def test_refused_child_batch_reuses_real_sibling_and_finishes_only_new_sources():
     sources = {i: ("doc", f"Notes for {i}.") for i in "abcdef"}
     calls = []
@@ -281,8 +315,8 @@ def test_pending_review_hold_only_reconciles_exact_crash_after_primary_exits(tmp
 
 def test_second_label_hold_keeps_both_receipts_and_refuses_a_changed_answer(tmp_path):
     from hashlib import sha256
-    from .lab_publish_recovery import label_receipts
-    from .lab_recover_labels import next_write, w
+    from .lab_publish_recovery import label_receipts, visible_hold
+    from .lab_recover_labels import next_write, w, ContinuationLabels
 
     row = {"id": 13, "questions": ["a", "b", "c", "d", "e"]}
     task = tmp_path / "task-13"
@@ -315,12 +349,27 @@ def test_second_label_hold_keeps_both_receipts_and_refuses_a_changed_answer(tmp_
     ]
     (task / "timeline.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
     assert next_write(tmp_path, task, row, holds[0]) == (holds[1], 2, snapshot_hash(messages))
+    # The global log includes the error AFTER the authenticated prompt.
+    # It must not be interpreted as a second, unpaired refusal on restart.
+    failure = dict(events[0], seq=3, kind="error", data=dict(events[0]["data"], search_task=13))
+    with (tmp_path / "timeline.jsonl").open("a") as out:
+        out.write(json.dumps(failure) + "\n")
+    assert not ContinuationLabels(task, holds[1], 2, None).pending
+    progress = {"phase": "interrupted", "blocked": []}
+    assert visible_hold(task, row, progress, holds[0], 3) == holds[1]
+    with (tmp_path / "timeline.jsonl").open("a") as out:
+        failure["seq"], failure["data"]["request"] = 5, 4
+        out.write(json.dumps(failure) + "\n")
+    with pytest.raises(RuntimeError, match="Unverified refusal"):
+        ContinuationLabels(task, holds[1], 2, None)
     result = {"hold": holds[0], "unlabeled": ["x", "y"]}
     assert sorted(label_receipts(task, result)) == [1, 3]
     with pytest.raises(ValueError, match="Unaccounted"):
         label_receipts(task, {**result, "unlabeled": ["x"]})
     assert sha256(step.read_bytes()).hexdigest() == holds[1]["checkpoint_sha256"]
     step.write_text("{}")
+    with pytest.raises(ValueError, match="checkpoint changed|Missing"):
+        visible_hold(task, row, progress, holds[0], 3)
     with pytest.raises(ValueError, match="checkpoint changed|Missing"):
         next_write(tmp_path, task, row, holds[0])
     with pytest.raises(ValueError, match="Inconsistent"):

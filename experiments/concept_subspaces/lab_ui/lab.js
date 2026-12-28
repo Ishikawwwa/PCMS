@@ -108,6 +108,8 @@ function estimateFinish(run, events, now = Date.now(), benchmark = null) {
   const manifest = run.manifest;
   if (manifest.kind === "websearch") {
     const p = run.search;
+    // The main timeline cannot tell us when a separate worker's retry ends.
+    if (p?.workers?.some(w=>p.recoveries?.[w.id] && w.operation===retryTitle)) return null;
     if (!p || p.phase !== "Evaluating" || p.questions < run.manifest.workers) return {state: "estimating"};
     const pending = (p.blocked || []).reduce((n, t) => n + t.remaining, 0);
     const remaining = p.elapsed * 1000 / p.questions * (manifest.total_questions - p.questions - pending);
@@ -209,13 +211,17 @@ function applySearchRecovery(run, packet) {
   p.taskRows = p.taskRows.filter(t => t.id !== id);
   if (results.length) p.taskRows.push(row);
   if (worker) p.workers.push(worker);
-  if (worker && run.status === "blocked") {
-    run.status = "running";
-    run.managed = false;
-  }
   for (const k of ["questions","correct","tasks","success","strict","actions","rejected","timeouts",
                    "prior_passages","reused","tokens","known_rub","unpriced","requests"]) {
     if (Number.isFinite(delta[k])) p[k] = (p[k] || 0) + delta[k];
+  }
+  // The primary process exits with a blocked report. Project verified workers
+  // into both the header and Overview without modifying the saved manifest.
+  const allScored = !p.blocked.length && p.tasks > 0 && p.tasks === run.manifest.total_tasks;
+  if (run.status === "blocked" && (worker || allScored)) {
+    run.status = worker ? "running" : "finalizing";
+    p.phase = "Evaluating";
+    run.managed = false;
   }
   return true;
 }
@@ -273,7 +279,7 @@ async function loadFinalTarget(run) {
   } catch { /* Optional display metadata must never interrupt the run monitor. */ }
 }
 
-if (typeof module !== "undefined") module.exports = {graphTasks,buildTaskGraph,taskGraphPage,activityRows,activityLabel,estimateFinish, summarizeUsage, trackSearchRetries, retryClock, outcomeData, matrixCell, searchActivity, indexScores, matchesCase, matchedFinals, replayLabel, searchGold, applySearchRecovery, finalTargetStatus, entityScreenStatus, linkedFieldStatus, pilotGate};
+if (typeof module !== "undefined") module.exports = {subspaceSnapshot,subspaceGraph,layoutSpaces,graphTasks,buildTaskGraph,taskGraphPage,activityRows,activityLabel,estimateFinish, summarizeUsage, trackSearchRetries, retryClock, outcomeData, matrixCell, searchActivity, indexScores, matchesCase, matchedFinals, replayLabel, searchGold, applySearchRecovery, finalTargetStatus, entityScreenStatus, linkedFieldStatus, pilotGate};
 
 const $ = (id) => document.getElementById(id);
 const terminal = new Set(["complete", "failed", "stopped", "terminated", "blocked"]);
@@ -286,9 +292,11 @@ const state = {
   resultData: null, resultLoading: false, benchmark: null, workers: new Map(), pcmsBaseline: null,
   searchRetries: new Map(), scoreIndex: new Map(), matrixKey: "",
 };
-const views = ["timeline", "results", "outcomes", "memory", "files", "manifest"];
+const views = ["timeline", "results", "outcomes", "debug", "memory", "files", "manifest"];
+const debugKeys = ["at","inspect","evidence","map","groupPage","rankPage"];
 const statusNames = {
   blocked: "Provider blocked",
+  finalizing: "Finalizing",
   complete: "Complete", failed: "Failed", running: "Running", stopped: "Stopped", paused: "Paused",
   terminated: "Terminated", starting: "Starting", pause_requested: "Pause requested",
   stop_requested: "Stop requested", executing_step: "Stepping", resuming: "Resuming", archived: "Archived",
@@ -396,6 +404,12 @@ function setDrawer(show) {
 
 function setParameters(values) {
   const url = new URL(location.href);
+  if (["case","turn"].some(k=>k in values && String(values[k])!==url.searchParams.get(k))) {
+    for (const key of debugKeys) url.searchParams.delete(key);
+  }
+  if ("case" in values && String(values.case)!==url.searchParams.get("case")) {
+    for (const key of ["space","asof","lookup","browse","find"])url.searchParams.delete(key);
+  }
   for (const [k,v] of Object.entries(values)) {
     if (v == null || v === "") url.searchParams.delete(k);
     else url.searchParams.set(k, v);
@@ -486,6 +500,7 @@ function renderHeader() {
   $("model").textContent = m.model ? m.model.replace(/^qwen\/qwen/i,"Qwen").replace(/-(\d+)b$/i," $1B") : "";
   $("model").title = [m.model, m.route?.only?.join(", "),m.memory_tokens ? m.memory_tokens+" memory tokens" : null].filter(Boolean).join("\n");
   $("outcomes-tab").hidden = !supportsOutcomes(m);
+  $("debug-tab").hidden = !supportsDebugger(m);
   $("run-title").textContent = title;
   $("run-title").title = run.id;
   $("run-status").textContent = displayStatus(run);
@@ -552,6 +567,7 @@ function renderEta(run) {
 }
 function showTab(tab) {
   setDrawer(false);
+  if(tab!=="debug"&&state.tab==="debug") searchDebugger.clear();
   state.tab = tab;
   const url = new URL(location.href);
   if (tab !== "results") url.searchParams.set("view", tab);
@@ -563,6 +579,7 @@ function showTab(tab) {
     $(`${id}-tab`).setAttribute("aria-pressed", String(id === tab));
   }
   if (tab === "outcomes") renderOutcomes(info());
+  if (tab === "debug") void searchDebugger.refresh(info());
   if (tab === "manifest") renderManifest();
   if (tab === "files") void refreshFiles().catch((error) => notice(error.message));
   if (tab === "timeline") {renderEvents(); selectVisibleEvent();}
@@ -619,7 +636,8 @@ function selectRun(run) {
   const previous = new URLSearchParams(location.search);
   const requested = previous.get("run") === run ? previous.get("view") : null;
   if (previous.get("run") === run) {
-    for (const key of ["filter","case","turn","q","kind","memory","step","concept","record","layer","passage","artifact","event","ledger"]) {
+    for (const key of ["filter","case","turn","q","kind","memory","step","concept","record","layer","passage","artifact","event","ledger",
+      "graph","find","asof","space","lookup","browse",...debugKeys]) {
       if (previous.has(key)) params.set(key,previous.get(key));
     }
     const value = k=>params.get(k);
@@ -1028,8 +1046,11 @@ async function artifactText(run, path) {
     const query = {run, path};
     if (end !== undefined) query.end = end;
     const page = await get("file", query);
-    pages.push(page.text);
-    end = page.start;
+    // The file API pages by byte position. If the boundary cut a UTF-8
+    // character, include its continuation bytes at the end of the prior page.
+    const split=page.start && page.text.match(/^\uFFFD{1,3}/)?.[0].length || 0;
+    pages.push(page.text.slice(split));
+    end = page.start+split;
   } while (end > 0);
   return pages.reverse().join("");
 }
@@ -1648,7 +1669,8 @@ function activityFeed(run) {
   const heading=node("div","","section-title");
   const events=activityRows(state.events);
   if (!events.length) return null;
-  heading.append(node("h3",terminal.has(run.status) ? "Recent activity" : "Live activity"),
+  const saved = terminal.has(run.status) || run.manifest.status === "blocked";
+  heading.append(node("h3",saved ? "Recent activity" : "Live activity"),
     jumpButton("Timeline",()=>showTab("timeline")));
   feed.append(heading);
   for (const e of events) {
@@ -1814,8 +1836,123 @@ function pilotView(run,w,row) {
   return area;
 }
 
+// Read the committed task journal and index without changing either. Keep the two
+// namespaces separate: a journal record is not a passage, nor is a mention an owner.
+function spaceKey(value) {
+  return String(value??"").normalize("NFKC").toLowerCase().replace(/ß/g,"ss").replace(/ς/g,"σ").trim().replace(/\s+/g," ");
+}
+
+function subspaceSnapshot(deltas=[],events=[],cutoff=Infinity) {
+  const entries=new Map(), docs=new Map(), archive=new Map(), spaces=new Map();
+  const inferred=new Map(), aliases=new Map(), hidden=new Map(), records=new Map(),retired=new Map();
+  const references=new Map(), postings=new Map(), packed=new Map(), journal=new Map();
+  const names=c=>[c,...(aliases.get(c)||[])].map(spaceKey);
+  const add=(map,key,value)=>{
+    if(!map.has(key)) map.set(key,new Set());
+    map.get(key).add(value);
+  };
+  let through=0;
+  for(const {session,memberships:patch} of deltas) {
+    if(!session || !patch || session.turn>=cutoff) continue;
+    const touched=new Set();
+    through=session.turn+1;
+    for(const [id,text] of Object.entries(session.docs||{})) docs.set(id,text);
+    for(const [key,item] of Object.entries(session.entries||{})) {
+      if(item.kind!=="source") {archive.set(key,item); continue;}
+      entries.set(key,{...item,turns:[...(item.turns||[session.turn])],labels:new Set()});
+      touched.add(key);
+    }
+    for(const doc of session.reopened||[]) for(const row of entries.values()) {
+      if(String(row.docid)===String(doc)) row.turns.push(session.turn);
+    }
+    for(const [name,extra] of Object.entries(patch.aliases||{})) for(const a of extra) add(aliases,name,a);
+    for(const [key,parts] of Object.entries(patch.inferred||{})) inferred.set(key,parts);
+    for(const id of patch.retired||[]) {
+      if(records.has(id))retired.set(id,records.get(id));
+      for(const key of records.get(id)?.keys||[]) {
+        references.get(key)?.delete(id);
+        touched.add(key);
+      }
+      records.delete(id);
+    }
+    for(const [id,row] of Object.entries(patch.added||{})) {
+      records.set(id,row);
+      for(const key of row.keys) {add(references,key,id);touched.add(key);}
+    }
+    // Mirror MembershipIndex._replace, including the original owner cardinality
+    // and permanent withdrawals when an explicit identity is later retired.
+    for(const key of touched) {
+      const confirmed=new Set([...(references.get(key)||[])].map(id=>records.get(id).subject).filter(Boolean).flatMap(names));
+      if(!confirmed.size) continue;
+      const owners=new Set((inferred.get(key)||[]).map(part=>part[1]).filter(Boolean));
+      for(const owner of owners) if(owners.size===1 || names(owner).some(n=>confirmed.has(n))) add(hidden,key,owner);
+    }
+  }
+  function bind(key,name,owner,id,kind) {
+    if(!name || !entries.has(key)) return;
+    if(!spaces.has(name)) spaces.set(name,{id:name,label:name,aliases:[...(aliases.get(name)||[])],passages:new Map()});
+    const space=spaces.get(name);
+    if(!space.passages.has(key)) space.passages.set(key,{owners:new Set(),records:new Set(),kinds:new Set()});
+    const edge=space.passages.get(key);
+    edge.kinds.add(kind);
+    if(owner) edge.owners.add(owner);
+    if(id) edge.records.add(id);
+    entries.get(key).labels.add(name);
+  }
+  for(const [key,parts] of inferred) for(const [labels,owner] of parts) {
+    if(!hidden.get(key)?.has(owner)) for(const name of labels) bind(key,name,owner,null,"inferred");
+  }
+  const catalog=new Set();
+  for(const [id,row] of records) for(const name of row.concepts) {
+    catalog.add(name);
+    for(const key of row.keys) bind(key,name,row.subject,id,"record");
+  }
+  // MembershipIndex._update_mentions admits literal aliases of ACTIVE journal
+  // concepts only. Do not equate two subspaces just because they share an alias.
+  const text=new Map();
+  for(const [key,row] of entries) {
+    const normal=spaceKey(row.text);
+    text.set(key,normal);
+    for(const word of normal.match(/[\p{L}\p{N}_]+/gu)||[]) add(postings,word,key);
+  }
+  for(const c of catalog) for(const name of names(c)) {
+    if(!name) continue;
+    const word=name.match(/[\p{L}\p{N}_]+/u)?.[0];
+    const candidates=word?(postings.get(word)||[]):text.keys();
+    const literal=name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    const pattern=new RegExp("(?<![\\p{L}\\p{N}_])"+literal+"(?![\\p{L}\\p{N}_])","u");
+    for(const key of candidates) if(pattern.test(text.get(key))) bind(key,c,null,null,"mention");
+  }
+  let current={}, journalAliases={},journalThrough=0;
+  for(const {title,data:d} of events) {
+    if(!d) continue;
+    if(title==="Memory write committed") {
+      const n=Number(d.evidence_id?.match(/^session-(\d+)$/)?.[1]);
+      if(n>cutoff) continue;
+      if(n)journalThrough=Math.max(journalThrough,n);
+      for(const row of d.memories||[]) if(row.id) journal.set(row.id,row);
+      current=d.current_rows||{};
+      journalAliases=d.catalog?.aliases||{};
+    }
+    if(d.turn<cutoff && (title==="PCMS indexed intersections" || title==="Packed actor context")) {
+      for(const key of d.selected||d.delivered_ids||[]) if(entries.has(key)) add(packed,key,d.turn);
+    }
+  }
+  const directory=new Map();
+  for(const [id,space] of spaces) directory.set(id,{...space,rows:[]});
+  for(const row of journal.values()) {
+    const replaced=row.table!=null && ["confirmed","withdrawn"].includes(row.status)
+      && current[row.table]?.[row.row]?.id!==row.id;
+    for(const id of row.concepts||[]) {
+      if(!directory.has(id)) directory.set(id,{id,label:id,aliases:journalAliases[id]||[],passages:new Map(),rows:[]});
+      directory.get(id).rows.push({...row,replaced});
+    }
+  }
+  return {through,journalThrough,entries,spaces,directory,docs,archive,journal,packed,records,retired};
+}
+
 // Only recorded relationships within one task. Never infer links from shared words.
-function buildTaskGraph(actions = [], events = [], deltas = []) {
+function buildTaskGraph(actions = [], events = [], deltas = [], snapshot = subspaceSnapshot(deltas,events)) {
   const questions = new Map(), queries = [], sources = new Map(), concepts = new Map();
   const ranks = {found:1, opened:2, packed:3, cited:4};
   const tidy = value => String(value ?? "").replace(/\s+/g," ").trim();
@@ -1840,35 +1977,12 @@ function buildTaskGraph(actions = [], events = [], deltas = []) {
     const s = source(id,text);
     if (s && !(ranks[q.sources.get(s.id)] >= ranks[type])) q.sources.set(s.id,type);
   }
-  const entries = new Map(), records = new Map(), inferred = new Map(), aliases = new Map(), hidden = new Map();
-  const names = name => [name,...(aliases.get(name) || [])].map(x=>tidy(x.normalize("NFKC")).toLowerCase());
-  for (const delta of deltas) {
-    const {session, memberships:patch} = delta || {};
-    if (!patch || !session) continue;
-    const q = question(session.turn);
-    for (const [id,text] of Object.entries(session.docs || {})) connect(q,id,"opened",text);
-    for (const id of session.reopened || []) connect(q,id,"opened");
-    for (const [id,item] of Object.entries(session.entries || {})) {
-      if (item.kind === "source") entries.set(id,item);
-    }
-    for (const [key,parts] of Object.entries(patch.inferred || {})) inferred.set(key,parts);
-    for (const [name,extra] of Object.entries(patch.aliases || {})) aliases.set(name,[...(aliases.get(name)||[]),...extra]);
-    for (const id of patch.retired || []) records.delete(id);
-    // Like MembershipIndex._replace, a confirmed owner permanently supersedes a
-    // matching provisional owner, preserving other owners on the same passage.
-    for (const [id,record] of Object.entries(patch.added || {})) {
-      records.set(id,record);
-      if (!record.subject) continue;
-      const confirmed = new Set(names(record.subject));
-      for (const key of record.keys) {
-        const owners = new Set((inferred.get(key)||[]).map(part=>part[1]).filter(Boolean));
-        for (const owner of owners) {
-          if (owners.size !== 1 && !names(owner).some(n=>confirmed.has(n))) continue;
-          if (!hidden.has(key)) hidden.set(key,new Set());
-          hidden.get(key).add(owner);
-        }
-      }
-    }
+  const {entries,spaces}=snapshot;
+  for(const {session} of deltas) {
+    if(!session)continue;
+    const q=question(session.turn);
+    for(const [id,text] of Object.entries(session.docs||{})) connect(q,id,"opened",text);
+    for(const id of session.reopened||[]) connect(q,id,"opened");
   }
   const origin = key => entries.get(key)?.docid ?? String(key).match(/^([^:]+):\d+$/)?.[1];
   function attach(id, key, labels, text) {
@@ -1883,17 +1997,12 @@ function buildTaskGraph(actions = [], events = [], deltas = []) {
       if (!edge.text && text) edge.text = tidy(text).slice(0,500);
     }
   }
-  for (const [key,parts] of inferred) {
-    for (const [labels,owner] of parts) {
-      if (hidden.get(key)?.has(owner)) continue;
-      attach(origin(key),key,labels,entries.get(key)?.text);
-      if(owner && concepts.has(owner)) concepts.get(owner).owner=true;
-    }
+  const owners=new Set();
+  for(const [name,space] of spaces) for(const [key,edge] of space.passages) {
+    attach(origin(key),key,[name],entries.get(key)?.text);
+    for(const owner of edge.owners) owners.add(owner);
   }
-  for (const record of records.values()) {
-    for (const key of record.keys) attach(origin(key),key,record.concepts,entries.get(key)?.text);
-    if(record.subject && concepts.has(record.subject)) concepts.get(record.subject).owner=true;
-  }
+  for(const owner of owners) if(concepts.has(owner)) concepts.get(owner).owner=true;
   const steps = new Map();
   for (const row of actions) {
     const a = row?.data ?? row;
@@ -1957,7 +2066,7 @@ function buildTaskGraph(actions = [], events = [], deltas = []) {
     }
   }
   return {questions:[...questions.values()].sort((a,b)=>a.id-b.id), queries,
-    sources:[...sources.values()], concepts:[...concepts.values()], entries};
+    sources:[...sources.values()], concepts:[...concepts.values()], ...snapshot};
 }
 
 // The diagram is an inspector. Its only inputs are the selected task's recorded events,
@@ -1983,8 +2092,11 @@ function prepareTaskGraph(run) {
     tasks.filter(t=>t.active).sort((a,b)=>b.turn-a.turn || b.step-a.step)[0] || tasks[0];
   if(state.graph?.id!==task.id || state.graph.run!==run.id) {
     const params=new URLSearchParams(location.search);
+    const mode=params.get("graph");
+    const supported=run.manifest.online_protocol==="online-persistent-subspaces-v2";
     state.graph={id:task.id,run:run.id,offset:0,events:[],actions:[],deltas:new Map(),
-      mode:params.get("graph")==="searches"?"searches":"concepts",
+      mode:mode==="searches"?"searches":mode==="concepts"||!supported?"concepts":"subspaces",
+      nav:spaceNavigation(params),
       filter:params.get("find") || "", page:0, rightPage:0};
   }
   Object.assign(state.graph,{task,tasks,protocol:run.manifest.online_protocol,replay:!!run.manifest.replay_from});
@@ -1994,7 +2106,7 @@ function chooseGraphTask(id,turn) {
   if(state.graph?.id===id) return;
   state.caseSelection={id,turn};
   state.caseFilter="";
-  setParameters({case:id,turn:turn+1,filter:null,find:null});
+  setParameters({case:id,turn:turn+1,filter:null,find:null,space:null,asof:null,lookup:null,browse:null});
   state.graph=null;
   renderResults();
 }
@@ -2061,11 +2173,20 @@ async function loadGraphTrace(g) {
       if(g.deltas.has(n)) continue;
       const data=await artifactText(g.run,path+"/online-"+n+"/delta.json");
       if(state.graph!==g) return;
-      g.deltas.set(n,JSON.parse(data));
+      const delta=JSON.parse(data);
+      if(delta.session?.turn!==n-1 || !delta.memberships)throw new Error("Missing membership data after Q"+n);
+      g.deltas.set(n,delta);
     }
   }
   if(!g.data || g.dirty || previous!==g.events.length || indexes!==g.deltas.size || old!==g.actions.length) {
-    g.data=buildTaskGraph(g.actions,g.events,[...g.deltas.values()]);
+    const deltas=[...g.deltas].sort(([a],[b])=>a-b);
+    if(deltas.some(([turn],index)=>turn!==index+1))throw new Error("A memory checkpoint is missing");
+    // An action can change the source graph without changing a single posting.
+    const rebuild=g.dirty || indexes!==g.deltas.size || g.events.slice(previous).some(e=>
+      ["Memory write committed","PCMS indexed intersections","Packed actor context"].includes(e.title));
+    const source=deltas.map(([,d])=>d);
+    if(rebuild || !g.snapshot)g.snapshot=subspaceSnapshot(source,g.events);
+    g.data=buildTaskGraph(g.actions,g.events,source,g.snapshot);
     g.dirty=false;
     return true;
   }
@@ -2085,11 +2206,14 @@ function refreshTaskGraph(panel,g) {
   const current=()=>g===state.graph && state.selected===g.run && panel.isConnected;
   void loadGraphTrace(g).then(changed=>{
     if(!current()) return;
-    const redraw=changed || g.error || !g.signature;
+    const marker=g.nav.through?g.deltas.size+1:g.snapshot;
+    const redraw=(g.mode==="subspaces"?g.marker!==marker:changed) || g.error || !g.signature;
+    g.marker=marker;
+    if(g.mode==="subspaces" && g.data)g.nav.scroll=panel.querySelector(".space-list")?.scrollTop||0;
     g.signature=signature;
     g.refreshAt=Date.now()+10000;
     g.error="";
-    if(redraw) drawTaskGraph(panel,g);
+    if(redraw)drawTaskGraph(panel,g);
   }).catch(error=>{
     if(!current()) return;
     g.dirty=true;
@@ -2104,7 +2228,7 @@ function refreshTaskGraph(panel,g) {
 // Page the sources first. The right column is limited to direct neighbors of
 // the visible sources, so every line ends at a real, visible node.
 function taskGraphPage(data, {mode,filter="",focus,page=0,rightPage=0}) {
-  const searching=(mode==="searches" && data.queries.length>0) || !data.concepts.length;
+  const searching=mode==="searches" || (!data.concepts.length && mode!=="concepts");
   const needle=filter.trim().toLowerCase();
   const matches=item=>item.label.toLowerCase().includes(needle) || String(item.id).toLowerCase().includes(needle);
   const links=new Map(data.sources.map(s=>[s.id,new Map()]));
@@ -2177,6 +2301,600 @@ function taskGraphPage(data, {mode,filter="",focus,page=0,rightPage=0}) {
   return {questions,sources,items,edges,searching,start,offset,sourceCount:docs.length,itemCount:related.length};
 }
 
+// An edge always joins a concept to a specific witness. Two concepts in the
+// same document are unrelated here unless they share a passage or a record.
+function subspaceGraph(snapshot,selection) {
+  const vertices=new Map(),edges=[];
+  function vertex(type,id,label) {
+    const key=type+":"+id;
+    const v={key,type,id,label,links:[],x:0,y:0};
+    vertices.set(key,v);
+    return v;
+  }
+  function link(a,b,mention=false) {
+    if(!a || !b) return;
+    edges.push({a,b,mention});
+    a.links.push(b); b.links.push(a);
+  }
+  for(const name of snapshot.directory.keys()) vertex("concept",name,name);
+  for(const [key,row] of snapshot.entries) {
+    const p=vertex("passage",key,key);
+    for(const name of row.labels) {
+      const edge=snapshot.spaces.get(name).passages.get(key);
+      link(vertices.get("concept:"+name),p,edge.kinds.size===1 && edge.kinds.has("mention"));
+    }
+  }
+  const active=new Set();
+  for(const space of snapshot.directory.values()) for(const row of space.rows) {
+    if(!row.replaced && row.status!=="withdrawn") active.add(row.id);
+  }
+  for(const id of active) {
+    const row=snapshot.journal.get(id);
+    const v=vertex("record",id,id);
+    for(const name of new Set(row.concepts)) link(vertices.get("concept:"+name),v);
+  }
+  const center=vertices.get(selection);
+  if(!center) return {vertices,edges};
+  const nearby=new Set([center,...center.links]);
+  if(center.type==="concept") for(const item of center.links) for(const other of item.links) nearby.add(other);
+  for(const v of nearby) v.links=v.links.filter(o=>nearby.has(o));
+  return {vertices:new Map([...nearby].map(v=>[v.key,v])),center,
+    edges:edges.filter(({a,b})=>nearby.has(a) && nearby.has(b))};
+}
+
+// Layout is deterministic. Keep one-use labels on a ring around their witness,
+// and relax only shared nodes and witnesses. Grid bins avoid quadratic work.
+function layoutSpaces({vertices,edges,center},aspect) {
+  const core=[], tau=Math.PI*2;
+  for(const v of vertices.values()) {
+    v.leaves=[];
+    v.leaf=v!==center && v.type==="concept" && v.links.length===1;
+    if(!v.leaf) core.push(v);
+  }
+  for(const v of vertices.values()) if(v.leaf) v.links[0].leaves.push(v);
+  const links=edges.filter(({a,b})=>!a.leaf && !b.leaf);
+  const reach=v=>v.leaves.length?Math.max(31,4.6*v.leaves.length):0;
+  let index=0;
+  const scale=Math.sqrt(Math.max(.6,Math.min(aspect,2.4)));
+  for(const v of core) {
+    v.radius=reach(v)+(v===center?38:v.type==="concept"?20:14);
+    if(v===center) continue;
+    const angle=index*2.39996323;
+    const r=62*Math.sqrt(index++ + .6);
+    v.x=r*Math.cos(angle)*scale; v.y=r*Math.sin(angle)/scale;
+  }
+  const size=Math.max(100,...core.map(v=>v.radius*2));
+  for(let iter=0;iter<65;iter++) {
+    const bins=new Map(), strength=(1-iter/65);
+    for(const v of core) {
+      v.dx=-v.x*.017*strength/scale;
+      v.dy=-v.y*.017*strength*scale;
+    }
+    function pull(a,b,d,k) {
+      const x=b.x-a.x,y=b.y-a.y,len=Math.hypot(x,y)||1;
+      const t=(len-d)/len*k;
+      a.dx+=x*t;a.dy+=y*t;b.dx-=x*t;b.dy-=y*t;
+    }
+    for(const {a,b} of links) {
+      pull(a,b,a.radius+b.radius+26,.48*strength/Math.sqrt(Math.max(a.links.length,b.links.length)));
+    }
+    for(const v of core) {
+      const x=Math.floor(v.x/size),y=Math.floor(v.y/size);
+      for(let j=y-1;j<=y+1;j++) for(let i=x-1;i<=x+1;i++) {
+        const bin=bins.get(i+":"+j);
+        if(bin) for(const u of bin) {
+          const min=v.radius+u.radius+3;
+          if((u.x-v.x)**2+(u.y-v.y)**2<min*min) pull(v,u,min,.38);
+        }
+      }
+      const k=x+":"+y;
+      if(!bins.has(k)) bins.set(k,[]);
+      bins.get(k).push(v);
+    }
+    for(const v of core) if(v!==center) {
+      v.x+=v.dx;v.y+=v.dy;
+    }
+  }
+  for(const v of core) {
+    const direction=Math.atan2(v.y,v.x);
+    const spread=v===center?tau:tau*(v.links.length>v.leaves.length? .84:1);
+    v.leaves.forEach((leaf,i)=>{
+      const angle=direction+spread*((i+.5)/v.leaves.length-.5);
+      leaf.x=v.x+reach(v)*Math.cos(angle);
+      leaf.y=v.y+reach(v)*Math.sin(angle);
+    });
+  }
+  const nodes=[...vertices.values()];
+  if(!nodes.length) return;
+  const xs=nodes.map(v=>v.x),ys=nodes.map(v=>v.y);
+  const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
+  for(const v of nodes) {v.x-=cx;v.y-=cy;}
+  return {width:Math.max(...xs)-Math.min(...xs)+40,height:Math.max(...ys)-Math.min(...ys)+40};
+}
+
+function mountSpaceMap(host,graph,nav,open,preview) {
+  const canvas=node("canvas"), hint=node("div","","space-hint"), zoom=node("div","","map-zoom");
+  const ctx=canvas.getContext("2d");
+  const {center,vertices,edges}=graph;
+  const nodes=[...vertices.values()].sort((a,b)=>Number(b===center)-Number(a===center) ||
+    Number(b.type==="concept")-Number(a.type==="concept") || b.links.length-a.links.length);
+  canvas.setAttribute("aria-label","Concept map. Choose a node here or in the adjacent list.");
+  canvas.setAttribute("role","img");
+  hint.hidden=true;
+  const p=nav.camera||{dx:0,dy:0,k:1};
+  nav.camera=p;
+  let w,h,unit,drag,hover,frame,layout;
+  let labels=[];
+  function invalidate() {
+    if(!frame) frame=requestAnimationFrame(()=>{frame=null;paint();});
+  }
+  function paint() {
+    if(!canvas.isConnected || !w || !h) return;
+    const css=getComputedStyle(host);
+    const color=n=>css.getPropertyValue("--"+n).trim();
+    const palette={concept:color("line"),passage:color("green"),record:color("warning")};
+    const bg=color("side"),ink=color("ink"),muted=color("muted"),soft=color("soft");
+    const ratio=canvas.width/w;
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.clearRect(0,0,w,h);
+    const k=unit*p.k;
+    const focus=hover || vertices.get(preview.key);
+    const highlight=focus && new Set([focus,...focus.links]);
+    const results=preview.results;
+    const dim=v=>highlight?!highlight.has(v):results && !results.has(v.key);
+    const sparse=nodes.length<70;
+    for(const v of nodes) {
+      v.sx=w/2+p.dx+v.x*k;
+      v.sy=h/2+p.dy+v.y*k;
+      const base=Math.min(5,Math.max(1.05,Math.sqrt(k)*3.3));
+      v.r=v===center?8:v===focus?6:v.leaf?base:base+Math.min(base*.75,v.links.length*.24);
+    }
+    function drawEdge({a,b,mention},lit) {
+      if((a.sx<0 && b.sx<0)||(a.sy<0 && b.sy<0)||(a.sx>w && b.sx>w)||(a.sy>h && b.sy>h)) return;
+      const main=a===center||b===center;
+      ctx.globalAlpha=lit? .95:focus||results? .10:main? .82:sparse? .50:.34;
+      ctx.lineWidth=lit?1.8:main?1.5:1;
+      ctx.strokeStyle=lit||main?palette[b.type]:soft;
+      if(mention)ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.lineTo(b.sx,b.sy);ctx.stroke();
+      if(mention)ctx.setLineDash([]);
+    }
+    for(const e of edges) drawEdge(e,false);
+    if(focus) for(const e of edges) if(e.a===focus || e.b===focus) drawEdge(e,true);
+    const onscreen=nodes.filter(v=>v.sx>=-7&&v.sx<w+7&&v.sy>=-7&&v.sy<h+7);
+    function mark(v) {
+      const match=results?.has(v.key);
+      const r=match?Math.max(4,v.r):v.r;
+      ctx.globalAlpha=dim(v)? .23:1;
+      ctx.fillStyle=palette[v.type];
+      ctx.fillRect(v.sx-r,v.sy-r,2*r,2*r);
+      if(v===focus || v===center || match) {
+        ctx.strokeStyle=ink;ctx.lineWidth=1.5;
+        ctx.strokeRect(v.sx-r-3,v.sy-r-3,2*r+6,2*r+6);
+      }
+    }
+    for(const v of onscreen) if(v!==center && v!==focus)mark(v);
+    if(center)mark(center);
+    if(focus && focus!==center)mark(focus);
+    labels=[];
+    ctx.globalAlpha=1;
+    // At overview scale identify the most connected subspaces. Only names
+    // are culled for readability, all points and all links are still drawn.
+    const overview=!sparse && !center && k<.9;
+    const landmarks=overview?Math.max(3,Math.floor(w*h/47500)):0;
+    const order=overview?onscreen:[...new Set([center,...(center?.links||[]),...onscreen])];
+    for(const v of order) {
+      if(labels.length>=(overview?landmarks:Math.ceil(w*h/6900)))break;
+      if(!v || (results && !results.has(v.key)) || v.sx<0 || v.sy<0 || v.sx>w || v.sy>h)continue;
+      if(overview && !results && (v.type!=="concept" || v.links.length<2))continue;
+      const top=v===center;
+      ctx.font=(top?"600 14px":"12px")+' "Segoe UI", system-ui, sans-serif';
+      const max=Math.min(w*.53,top?230:151);
+      let label=v.label;
+      if(label.length>50) label=label.slice(0,48)+"…";
+      while(label.length>4 && ctx.measureText(label).width>max) label=label.slice(0,-2)+"…";
+      const tw=ctx.measureText(label).width+8,th=top?23:19,d=(v===focus?6:v.r)+6;
+      const locations=[[v.sx+d,v.sy-th/2],[v.sx-d-tw,v.sy-th/2],
+        [v.sx-tw/2,v.sy+d],[v.sx-tw/2,v.sy-d-th]];
+      if(v.sx<w/2) locations.unshift(locations.splice(1,1)[0]);
+      const gap=overview?24:3;
+      const choice=locations.find(([x,y])=>x>=1 && x+tw<=w-1 && y>=1 && y+th<h &&
+        !(x+tw>w-115 && y+th>h-34) &&
+        !labels.some(box=>x<box.x+box.tw+gap && x+tw>box.x-gap && y<box.y+box.th+gap && y+th>box.y-gap) &&
+        (top || overview || !onscreen.some(n=>n!==v && n.sx>x-4 && n.sx<x+tw+4 && n.sy>y-4 && n.sy<y+th+4)));
+      if(!choice) continue;
+      const [x,y]=choice;
+      ctx.globalAlpha=.93;ctx.fillStyle=bg;ctx.fillRect(x,y,tw,th);
+      ctx.globalAlpha=dim(v)? .45:1;ctx.fillStyle=top||v.type==="concept"?ink:muted;
+      ctx.textBaseline="middle";ctx.fillText(label,x+4,y+th/2);
+      labels.push({v,x,y,tw,th});
+    }
+  }
+  function resize() {
+    const width=host.clientWidth,height=host.clientHeight;
+    if(!width || !height || !host.isConnected || (width===w&&height===h)) return;
+    w=width; h=height;
+    const dpi=Math.min(devicePixelRatio||1,2);
+    canvas.width=Math.round(w*dpi);canvas.height=Math.round(h*dpi);
+    layout=layout||layoutSpaces(graph,w/h);
+    unit=Math.min((w-34)/layout.width,(h-40)/layout.height,2.7);
+    paint();
+  }
+  function hit(x,y) {
+    const label=labels.find(b=>x>=b.x&&x<=b.x+b.tw&&y>=b.y&&y<=b.y+b.th);
+    if(label)return label.v;
+    let dist=121,nearest=null;
+    for(const v of nodes) {
+      const d=(v.sx-x)**2+(v.sy-y)**2;
+      if(d<dist) {dist=d;nearest=v;}
+    }
+    return nearest;
+  }
+  function mouseover(v,x,y) {
+    if(hover!==v) {
+      hover=v;
+      canvas.style.cursor=v?"pointer":"grab";
+      hint.hidden=!v;
+      if(v) {
+        const name=v.type==="passage"?"Passage "+v.label:v.type==="record"?"Record "+v.label:v.label;
+        hint.replaceChildren(node("strong",name));
+        if(v.type==="concept")hint.append(node("span",v.links.length+" "+(v.links.length===1?"link":"links")));
+      }
+      invalidate();
+    }
+    if(v) {
+      hint.style.left=Math.max(0,Math.min(x+15,w-hint.offsetWidth-5))+"px";
+      hint.style.top=(y+hint.offsetHeight+24<h?y+15:Math.max(0,y-hint.offsetHeight-12))+"px";
+    }
+  }
+  function magnify(step,x=w/2,y=h/2) {
+    const k=Math.max(.5,Math.min(48,p.k*step));
+    p.dx=(p.dx-x+w/2)*k/p.k+x-w/2;
+    p.dy=(p.dy-y+h/2)*k/p.k+y-h/2;
+    p.k=k;
+    mouseover(null); invalidate();
+  }
+  canvas.onpointerdown=e=>{
+    if(e.button!==0 || !e.isPrimary) return;
+    canvas.setPointerCapture(e.pointerId);
+    drag={x:e.offsetX,y:e.offsetY,dx:p.dx,dy:p.dy,node:hit(e.offsetX,e.offsetY)};
+    canvas.style.cursor="grabbing";
+  };
+  canvas.onpointermove=e=>{
+    if(!drag) return mouseover(hit(e.offsetX,e.offsetY),e.offsetX,e.offsetY);
+    const dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
+    if(!drag.moved && Math.hypot(dx,dy)<4)return;
+    drag.moved=true;
+    p.dx=drag.dx+dx;p.dy=drag.dy+dy;
+    mouseover(null);invalidate();
+  };
+  canvas.onpointerleave=()=>mouseover(null);
+  canvas.onpointercancel=()=>{drag=null;mouseover(null);};
+  canvas.onpointerup=e=>{
+    if(!drag)return;
+    const v=drag.node,click=!drag.moved;
+    drag=null;
+    canvas.style.cursor="grab";
+    if(click && v)open(v.key);
+  };
+  canvas.addEventListener("wheel",e=>{
+    if(!e.ctrlKey && !e.metaKey && !nav.expanded)return;
+    e.preventDefault();
+    magnify(Math.exp(-Math.sign(e.deltaY)*.18),e.offsetX,e.offsetY);
+  },{passive:false});
+  for(const [name,path,fn] of [
+    ["Zoom out","M5 12h14",()=>magnify(1/1.45)],
+    ["Zoom in","M5 12h14M12 5v14",()=>magnify(1.45)],
+    ["Fit graph","M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",()=>{Object.assign(p,{k:1,dx:0,dy:0});invalidate();}]
+  ]) zoom.append(mapButton(name,path,fn));
+  host.append(canvas,zoom,hint);
+  const observer=new ResizeObserver(resize);
+  observer.observe(host);
+  const theme=new MutationObserver(invalidate);
+  theme.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+  preview.redraw=invalidate;
+  return ()=>{observer.disconnect();theme.disconnect();if(frame)cancelAnimationFrame(frame);};
+}
+
+function mapButton(name,path,handler) {
+  const b=button("",handler,"quiet");
+  b.title=name;b.setAttribute("aria-label",name);b.dataset.key=name;
+  const svg=svgNode("svg",{class:"icon",viewBox:"0 0 24 24","aria-hidden":"true"});
+  svg.append(svgNode("path",{d:path}));
+  b.append(svg);
+  return b;
+}
+
+function spaceNavigation(params) {
+  return {selection:params.get("space")||"",browse:params.get("browse")||"concepts",
+    find:params.get("lookup")||"",through:Number(params.get("asof"))||0,
+    trail:[],limit:60};
+}
+
+function drawSubspaces(body,panel,g,redraw) {
+  const nav=g.nav;
+  const commits=[...g.deltas.values()].sort((a,b)=>a.session.turn-b.session.turn);
+  const latest=commits.at(-1)?.session.turn+1||0;
+  const cutoff=nav.through>0 && nav.through<=latest?nav.through:latest;
+  const snapshot=nav.through?subspaceSnapshot(commits,g.events,cutoff):g.data;
+  const {directory,entries,docs,archive,journal,packed}=snapshot;
+  const key=nav.selection;
+  const current=key.slice(key.indexOf(":")+1);
+  const space=key.startsWith("concept:") && directory.get(current);
+  const passage=key.startsWith("passage:") && entries.get(current);
+  const record=key.startsWith("record:") && journal.get(current);
+  const selected=space || passage || record;
+  const preview={};
+  const frame=node("div","","space-frame"),main=node("div","","space-main");
+  const map=node("div","","space-map"),inspector=node("section","","space-inspector");
+  const toolbar=node("div","","space-toolbar"),tools=node("div","","space-nav");
+  const list=node("div","","space-list");
+  list.tabIndex=0;
+  list.setAttribute("role","region");
+  list.setAttribute("aria-label","Memory contents");
+  function sync() {
+    setParameters({case:g.id,turn:g.task.turn+1,graph:"subspaces",space:nav.selection,
+      lookup:nav.find,browse:nav.browse==="concepts"?null:nav.browse,asof:nav.through||null,find:null});
+  }
+  function change(selection,reset=false) {
+    if(reset)Object.assign(nav,{trail:[],find:"",browse:"concepts",limit:60});
+    else if(nav.selection!==selection)nav.trail.push({selection:nav.selection,scroll:list.scrollTop,camera:nav.camera});
+    Object.assign(nav,{selection,camera:null,scroll:0});
+    sync();redraw();
+  }
+  function back() {
+    const prev=nav.trail.pop() || {selection:"",camera:null,scroll:0};
+    Object.assign(nav,prev);
+    sync();redraw();
+  }
+  function open(id) {if(id!==key) change(id);}
+  if(nav.trail.length || key) tools.append(mapButton("Back in graph","M19 12H5m7-7-7 7 7 7",back));
+  if(key)tools.append(button("All memory",()=>change("",true),"jump"));
+  const at=node("select");
+  at.dataset.key="map-time";
+  at.setAttribute("aria-label","Memory after question");
+  for(const n of [0,...commits.map(d=>d.session.turn+1)]) {
+    const opt=node("option",n?"After Q"+n:"Latest after Q"+latest);
+    opt.value=n; opt.selected=n===nav.through;
+    at.append(opt);
+  }
+  at.onchange=()=>{
+    nav.through=Number(at.value);
+    nav.trail=[]; nav.camera=null;nav.scroll=0;
+    sync();redraw();
+  };
+  if(latest)tools.append(at);
+  if(snapshot.journalThrough>snapshot.through) {
+    const pending=node("span","Q"+snapshot.journalThrough+" journal only","subtle");
+    pending.title="The journal write is saved. The passage index for this question has not committed yet.";
+    tools.append(pending);
+  }
+  if(!key && latest && snapshot.journalThrough<=snapshot.through) {
+    const count=node("span",docs.size+" "+(docs.size===1?"document":"documents"),"subtle");
+    count.title="Documents committed to this task’s memory";
+    tools.append(count);
+  }
+  const expand=mapButton(nav.expanded?"Exit full screen":"Full screen",
+    nav.expanded?"M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6":"M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6",()=>{
+      nav.expanded=!nav.expanded;
+      panel.classList.toggle("map-full",nav.expanded);
+      nav.scroll=list.scrollTop;
+      redraw();
+      panel.querySelector(".space-toolbar>button")?.focus({preventScroll:true});
+    });
+  toolbar.append(tools,expand);
+  main.append(toolbar,map);
+  const graph=subspaceGraph(snapshot,selected?key:"");
+  const archived=record && !graph.center;
+  const legend=node("div","","space-legend");
+  function number(n,label) {return n.toLocaleString("en-US")+" "+label+(n===1?"":"s");}
+  for(const [type,name] of [["concept","concept"],["passage","passage"],["record","record"]]) {
+    const count=[...graph.vertices.values()].filter(v=>v.type===type).length;
+    if(count && !archived)legend.append(node("span",number(count,name),type));
+  }
+  if(!archived && graph.edges.some(e=>e.mention))legend.append(node("span","Mention only","mention"));
+  main.append(legend);
+  const titleOf=id=>snapshot.docs.get(String(id))?.match(/^title:[ \t]*(.+)$/im)?.[1]?.trim() || "Document "+id;
+  function link(label,id,cls="jump") {
+    const b=button(label,()=>open(id),cls);
+    b.dataset.key="go-"+id;
+    b.onpointerenter=b.onfocus=()=>{preview.key=id;preview.redraw?.();};
+    b.onpointerleave=b.onblur=()=>{preview.key=null;preview.redraw?.();};
+    return b;
+  }
+  function tags(names,container) {
+    const group=node("div","","space-links");
+    for(const name of names) if(directory.has(name)) group.append(link(name,"concept:"+name));
+    if(group.childElementCount)container.append(group);
+  }
+  function details(parent,name,text) {
+    const d=node("details");
+    d.append(node("summary",name),node("p",text,"space-text"));
+    parent.append(d);
+  }
+  function passageInfo(id,entry,binding) {
+    const item=node("article","","space-evidence");
+    const head=node("div","","space-ref");
+    if(passage) head.append(node("strong",titleOf(entry.docid)));
+    else {
+      const go=link(titleOf(entry.docid),"passage:"+id,"space-source");
+      go.append(icon("right"));head.append(go);
+    }
+    const meta=node("div","","space-meta");
+    meta.append(node("code",id),node("span",entry.turns.map(t=>"Q"+(t+1)).join(", ")));
+    if(packed.has(id))meta.append(node("span","In prompt "+[...packed.get(id)].map(t=>"Q"+(t+1)).join(", "),"space-used"));
+    item.append(head,meta);
+    if(binding) {
+      const kinds=binding.kinds;
+      const text=kinds.has("record")?"Record link":kinds.has("inferred")?"Indexed":"Mention only";
+      const identity=node("div","","space-owner");
+      identity.append(node("span",text));
+      for(const owner of binding.owners) {
+        identity.append(node("span","Owner"),owner===space.id?node("strong",owner):link(owner,"concept:"+owner));
+      }
+      item.append(identity);
+      if(binding.records.size) {
+        const refs=node("div","","space-links");
+        for(const ref of binding.records)if(journal.has(ref))refs.append(link("Record "+ref,"record:"+ref));
+        if(refs.childElementCount)item.append(refs);
+      }
+    }
+    item.append(node("p",entry.text,"space-text"));
+    if(passage) {
+      if(docs.has(String(entry.docid)))details(item,"Full document",docs.get(String(entry.docid)));
+      item.append(node("h4",entry.labels.size?number(entry.labels.size,"linked concept"):"Unassigned passage"));
+      for(const name of entry.labels) {
+        const edge=directory.get(name).passages.get(id);
+        const row=node("div","","space-binding");
+        row.append(link(name,"concept:"+name));
+        const owners=[...edge.owners];
+        row.append(node("span",owners.length?"Owner "+owners.join(", "):
+          edge.kinds.size===1&&edge.kinds.has("mention")?"Mention only":"No owner","subtle"));
+        item.append(row);
+      }
+    } else {
+      const related=[...entry.labels].filter(name=>name!==space.id);
+      if(related.length) {
+        const d=node("details");
+        d.append(node("summary",number(related.length,"other concept")));
+        tags(related,d);item.append(d);
+      }
+    }
+    return item;
+  }
+  function recordInfo(row,replaced) {
+    const item=node("article","","space-evidence");
+    const title=record?node("strong",row.id):link(row.id,"record:"+row.id);
+    const group=node("div","","space-meta");
+    group.append(title,node("span",replaced?"Superseded":row.status || "Recorded"));
+    item.append(group);
+    if(row.table) {
+      let field=row.row;
+      try{const parsed=JSON.parse(row.row); if(Array.isArray(parsed))field=parsed.slice(1).join(", ");}catch{}
+      item.append(node("strong",[row.table,field].filter(Boolean).join(" / ")));
+    }
+    if(row.subject)item.append(node("div","Owner "+row.subject,"subtle"));
+    item.append(node("p",row.text,"space-text"));
+    if(record) {
+      tags(row.concepts,item);
+      const active=snapshot.records.get(row.id);
+      for(const id of (active||snapshot.retired.get(row.id))?.keys||[]) {
+        item.append(link((active?"Passage ":"Former passage link ")+id,"passage:"+id));
+      }
+    }
+    return item;
+  }
+  if(!selected && !key) {
+    const controls=node("div","","space-filter"),input=node("input"),type=node("select");
+    input.type="search";input.value=nav.find;input.dataset.key="lookup";
+    input.setAttribute("aria-label","Search stored memory");
+    type.setAttribute("aria-label","Browse memory");
+    type.dataset.key="browse";
+    const choices={concepts:"Concepts",passages:"Passages",unassigned:"Unassigned",records:"Records",
+      decision:"Decisions",note:"Notes",lead:"Search hits"};
+    for(const [value,name] of Object.entries(choices)) {
+      const opt=node("option",name);opt.value=value;
+      type.append(opt);
+    }
+    if(!Object.hasOwn(choices,nav.browse))nav.browse="concepts";
+    type.value=nav.browse;
+    const caption=node("div","","space-caption");
+    controls.append(type,input);
+    inspector.append(controls,caption);
+    let matches=[];
+    function appendMore() {
+      const first=list.childElementCount;
+      for(const [id,title,sub,kind,count] of matches.slice(first,nav.limit)) {
+        if(kind==="archive") {
+          const d=node("details","","space-event");
+          d.append(node("summary",title),node("p",sub.text,"space-text"));
+          for(const citation of sub.references||[])d.append(node("p","Document "+citation.docid+"  "+citation.quote,"space-text"));
+          if(sub.docid && docs.has(String(sub.docid)))details(d,"Full document",docs.get(String(sub.docid)));
+          list.append(d);
+        } else {
+          const row=link("",kind+":"+id,"space-row");
+          const name=node("span",title);
+          if(sub)name.append(node("small",sub));
+          row.append(name);
+          if(count!=null)row.append(node("span",String(count),"space-total"));
+          row.append(icon("right"));list.append(row);
+        }
+      }
+      if(matches.length>nav.limit) {
+        const more=button("Show more",()=>{more.remove();nav.limit+=60;appendMore();},"show-more");
+        list.append(more);
+      }
+    }
+    function search() {
+      const mode=nav.browse,term=spaceKey(nav.find);
+      input.placeholder=mode==="concepts"?"Name or alias":"Text or ID";
+      preview.key=null;
+      const found=(...values)=>!term||values.some(v=>spaceKey(v).includes(term));
+      matches=[];
+      if(mode==="concepts") {
+        for(const [id,c] of directory) if(found(id,...c.aliases)) {
+          matches.push([id,id,c.passages.size?null:"Journal only","concept",c.passages.size]);
+        }
+        matches.sort((a,b)=>b[4]-a[4]||a[0].localeCompare(b[0]));
+      } else if(mode==="passages" || mode==="unassigned") {
+        for(const [id,row] of entries) if((mode!=="unassigned"||!row.labels.size)&&found(id,row.text,titleOf(row.docid))) {
+          matches.push([id,id,row.text,"passage"]);
+        }
+      } else if(mode==="records") {
+        for(const [id,row] of journal)if(found(id,row.text,...row.concepts)) matches.push([id,id,row.text,"record"]);
+      } else {
+        for(const [id,row] of archive) if(row.kind===mode && found(id,row.docid,row.text)) {
+          const short="Q"+(row.turn+1)+(row.step?" step "+row.step:"")+(row.docid?"  Doc "+row.docid:"");
+          matches.push([id,short+"  "+row.text.slice(0,55),row,"archive"]);
+        }
+      }
+      preview.results=term || mode==="unassigned"?new Set(matches.filter(r=>r[3]!=="archive").map(r=>r[3]+":"+r[0])):null;
+      if(matches[0]?.[3]==="archive")preview.results=null;
+      preview.redraw?.();
+      const summary=mode==="concepts" && !term ?
+        snapshot.spaces.size.toLocaleString("en-US")+" indexed"+(directory.size>snapshot.spaces.size?
+          ", "+(directory.size-snapshot.spaces.size)+" journal only":""):
+        matches.length.toLocaleString("en-US")+" "+choices[mode].toLowerCase();
+      caption.replaceChildren(node("span",summary));
+      if(mode==="concepts")caption.append(node("span","Passages"));
+      list.replaceChildren();list.scrollTop=0;appendMore();
+      if(!matches.length)list.append(node("p",term?"No matches.":"Nothing stored here.","subtle"));
+    }
+    input.oninput=()=>{nav.find=input.value;nav.limit=60;sync();search();};
+    type.onchange=()=>{nav.browse=type.value;input.value=nav.find="";nav.limit=60;sync();search();};
+    input.onkeydown=e=>{if(e.key==="Enter")list.querySelector("button.space-row,summary")?.click();};
+    search();
+  } else if(space) {
+    const title=node("div","","space-title");
+    title.append(node("h4",space.label),node("span",[number(space.passages.size,"passage"),
+      number(space.rows.length,"record")].join(", "),"subtle"));
+    inspector.append(title);
+    if(space.aliases.length)list.append(node("p","Aliases  "+space.aliases.join(", "),"subtle"));
+    const priority=edge=>edge.records.size?0:edge.kinds.has("inferred")?1:2;
+    const contents=[...space.passages].sort((a,b)=>priority(a[1])-priority(b[1])||
+      a[0].localeCompare(b[0],"en",{numeric:true}));
+    for(const [id,edge] of contents)list.append(passageInfo(id,entries.get(id),edge));
+    if(space.rows.length) {
+      list.append(node("h4","Journal"));
+      for(const row of [...space.rows].reverse())list.append(recordInfo(row,row.replaced));
+    }
+  } else if(passage) {
+    list.append(passageInfo(current,passage));
+  } else if(record) {
+    const replaced=directory.get(record.concepts[0])?.rows.find(r=>r.id===current)?.replaced;
+    list.append(recordInfo(record,replaced));
+  } else {
+    list.append(node("p","This item is absent at this checkpoint."),button("Browse memory",()=>change("",true),"jump"));
+  }
+  inspector.append(list);
+  frame.append(main,inspector);
+  body.append(frame);
+  if(archived)map.append(node("p","This record has no active links at this checkpoint.","subtle"));
+  else if(graph.vertices.size)panel.releaseMap=mountSpaceMap(map,graph,nav,open,preview);
+  else map.append(node("p",g.task.active?"Waiting for this task’s first memory write.":"No memory writes recorded for this task.","subtle"));
+  return list;
+}
+
 function drawTaskGraph(panel,g) {
   const focused=panel.contains(document.activeElement)?document.activeElement:null;
   const redraw=()=>drawTaskGraph(panel,g);
@@ -2184,18 +2902,27 @@ function drawTaskGraph(panel,g) {
   const head=node("div","","section-title graph-header");
   const title=node("h3","Task "+g.id+" memory graph");
   const controls=node("div","","graph-tools");
-  const view=g.data && taskGraphPage(g.data,g);
+  const mapMode=g.mode==="subspaces";
+  const view=g.data && !mapMode && taskGraphPage(g.data,g);
+  const supported=g.protocol==="online-persistent-subspaces-v2";
+  panel.releaseMap?.();
+  panel.releaseMap=null;
+  panel.classList.toggle("map-full",!!(mapMode && g.nav.expanded));
+  let contents;
   const task=g.task;
   const review=jumpButton("View answer",()=>inspectCase(g.id,g.focus?.side==="question"?g.focus.id:g.task.turn),"graph-outcome");
-  if(view && g.data.concepts.length && g.data.queries.length) {
+  if(supported || (view && g.data.concepts.length && g.data.queries.length)) {
     const tabs=node("div","","switches");
-    for(const k of ["concepts","searches"]) {
-      const tab=button(k==="concepts"?"Concepts":"Searches",()=>{
+    const modes=supported?["subspaces","concepts","searches"]:["concepts","searches"];
+    for(const k of modes) {
+      const tab=button(k==="subspaces"?"Subspaces":k==="concepts"?"Sources":"Searches",()=>{
         g.mode=k;
         g.focus=null;
         g.filter="";
         g.page=g.rightPage=0;
-        setParameters({graph:k==="searches"?k:null,find:null,case:g.id,turn:g.task.turn+1});
+        const saved=k==="subspaces"?g.nav:{};
+        setParameters({graph:k,find:null,space:saved.selection,browse:saved.browse,
+          lookup:saved.find,asof:saved.through||null,case:g.id,turn:g.task.turn+1});
         redraw();
       });
       tab.dataset.key="show-"+k;
@@ -2220,7 +2947,10 @@ function drawTaskGraph(panel,g) {
     };
     controls.append(input);
   }
-  head.append(title,controls,review);
+  head.append(title,controls);
+  if(supportsDebugger(info().manifest))
+    head.append(jumpButton("Debug",()=>debugQuestion(g.id,g.focus?.side==="question"?g.focus.id:g.task.turn),"graph-debug"));
+  head.append(review);
   body.append(head);
   if(g.error) {
     const warning=node("p","Could not refresh this task’s evidence. ","warning");
@@ -2228,7 +2958,9 @@ function drawTaskGraph(panel,g) {
     warning.append(button("Retry",()=>{ g.signature=null; refreshTaskGraph(panel,g); },"jump"));
     body.append(warning);
   }
-  if(!view || !view.sources.length) {
+  if(mapMode && g.data) {
+    contents=drawSubspaces(body,panel,g,redraw);
+  } else if(!view || !view.sources.length) {
     const msg=g.filter?"No matching sources.":g.focus?"No linked sources yet.":
       g.data?(task.active?"Waiting for the first search result.":"No source links were recorded."):"";
     const blank=node("div",msg,"graph-blank");
@@ -2245,9 +2977,11 @@ function drawTaskGraph(panel,g) {
   }
   panel.graphState=g;
   panel.replaceChildren(...body.childNodes);
-  if(focused) {
+  if(contents)contents.scrollTop=g.nav.scroll||0;
+  if(focused?.dataset.key) {
     const next=[...panel.querySelectorAll("[data-key]")].find(b=>b.dataset.key===focused.dataset.key);
     next?.focus({preventScroll:true});
+    if(next?.type==="search")next.setSelectionRange(focused.selectionStart,focused.selectionEnd);
   }
 }
 
@@ -2310,6 +3044,16 @@ function drawTaskNetwork(body,g,v,redraw) {
     const name=q?"Q"+(item.id+1):item.label;
     const value=q?item.label || item.text:side==="source"?"Document "+item.id:"";
     const b=button("",()=>{
+      if(side==="right" && !searching && g.data.directory.has(item.id) && g.protocol==="online-persistent-subspaces-v2") {
+        g.mode="subspaces";
+        g.nav=spaceNavigation(new URLSearchParams());
+        g.nav.selection="concept:"+item.id;
+        g.filter="";
+        g.focus=null;
+        setParameters({graph:g.mode,find:null,case:g.id,turn:g.task.turn+1,space:g.nav.selection,asof:null,lookup:null,browse:null});
+        redraw();
+        return;
+      }
       const same=g.focus?.side===side && g.focus.id===item.id;
       if(searching && side==="right" && !same && g.mode!=="searches") {
         g.mode="searches";
@@ -3068,6 +3812,8 @@ function renderOutcomes(run) {
     article.append(node("p",`${hold?.reason} at step ${hold?.step}. This question has no score.`,"retrying"));
   }
   const actions = node("div","","case-actions");
+  if(supportsDebugger(run.manifest) && graphTasks(run).some(t=>t.id===row.id && t.turn>=turn))
+    actions.append(button("Debug question",()=>debugQuestion(row.id,turn),"primary"));
   if (start) actions.append(button("Open request",()=>openTrace(start)));
   if (end) actions.append(button(status==="blocked" ? "Open error" : "Open score event",()=>openTrace(end)));
   article.append(actions);
@@ -3148,6 +3894,7 @@ function renderResults() {
   const graph=next.querySelector(".task-graph");
   // Keep the interactive diagram mounted while the scoreboard and activity feed poll.
   const mounted=sameRun && graph && view.querySelector(".task-graph");
+  if(!mounted)view.querySelector(".task-graph")?.releaseMap?.();
   if (mounted) refreshTaskGraph(mounted,state.graph);
   if (sameRun && view.childNodes.length === next.childNodes.length &&
       [...view.childNodes].every((child, i) => (child===mounted && next.childNodes[i]===graph)
@@ -3259,7 +4006,9 @@ async function sync() {
     }
     $("run-status").hidden=false;
     void loadFinalTarget(selected);
-    await loadSearchRecoveries(selected);
+    // Keep Recent runs and Run history consistent when viewing another run.
+    await Promise.all(state.runs.filter(r => r === selected ||
+      (r.status === "blocked" && r.search?.blocked?.length)).map(loadSearchRecoveries));
     if (!state.selected && state.runs.length) {
       const target = new URLSearchParams(location.search).get("run");
       selectRun(state.runs.find((run) => run.id === target)?.id || state.runs[0].id);
@@ -3313,6 +4062,7 @@ async function sync() {
     }
     if (state.tab === "results" && current?.id === state.selected && terminal.has(current.status)) await refreshResults();
     if (state.tab === "outcomes" && current && current.id === state.selected) renderOutcomes(current);
+    if (state.tab === "debug" && current?.id === state.selected) void searchDebugger.refresh(current);
     if (state.tab === "files") await refreshFiles();
     if (state.tab === "memory") void memoryReplay.refresh(current);
     clearNotice("poll");
@@ -3411,6 +4161,871 @@ async function loadConfig() {
   $("groups").replaceChildren(...state.config.groups.map(group => new Option(`Group ${group}`, group)));
 }
 
+// Read-only Web Search debugger. Joins are confined to one task and question.
+// In particular, a later history read never counts as part of the initial prompt.
+function webSearchDebug({events=[],actions=[],deltas=[],turn,limit,snapshot}) {
+  const prior=snapshot || subspaceSnapshot(deltas,events,turn);
+  const local=new Map(),reads=new Map(),progress=new Map(),checks=new Map(),decisions=[];
+  let collecting=false;
+  for(const {title,data:d} of events) {
+    if(!d) continue;
+    if(title==="Search question started") collecting=d.turn===turn;
+    // Verification events have no turn. Admit only the initial read, and only
+    // literal requirement probes (discovery and later recalls use other schemas).
+    if(collecting && title==="Jev relevance response" && typeof d.concept==="string") {
+      let probe;
+      try {probe=JSON.parse(d.concept);} catch {continue;}
+      if(typeof probe?.requirement!=="string" || !Object.hasOwn(probe,"owner")) continue;
+      for(const [id,value] of Object.entries(d.result?.answers||{})) {
+        if(!Number.isFinite(value?.noul))continue;
+        if(!checks.has(id)) checks.set(id,new Map());
+        checks.get(id).set(d.concept,{...probe,score:value.noul});
+      }
+    }
+    if(d.turn!==turn)continue;
+    if(["Packed actor context","Question scored","PCMS indexed intersections"].includes(title)) collecting=false;
+    if(title==="Historical evidence retrieved")reads.set(d.step,d);
+    if(title==="Recall progress")progress.set(d.step,d);
+    if(["Supported constraints decision","Linked field decision","Candidate ranking"].includes(title))decisions.push({title,data:d});
+    local.set(title,d);
+  }
+  const start=local.get("Search question started"), result=local.get("Question scored");
+  const index=local.get("PCMS indexed intersections"), pack=local.get("Packed actor context");
+  const groups=index?.groups||[], discovery=index?.discovery||{};
+  const ranked=Object.entries(discovery).filter(([,score])=>Number.isFinite(score))
+    .map(([id,score])=>({id,score})).sort((a,b)=>b.score-a.score);
+  const routes=groups.flatMap(g=>g.unresolved_route||[]);
+  const owners=new Set(groups.flatMap(g=>g.verified?.intersection||[]));
+  const shared=new Set(groups.flatMap(g=>g.passage_intersection||[]));
+  const packed=Array.from(new Set(pack?.delivered_ids??index?.selected??[]));
+  const omitted=[...new Set(pack?.initial_ids||[])].filter(k=>!packed.includes(k));
+  const committed=new Map(),queries=new Map(),hitsById=new Map();
+  for(const row of actions) {
+    const d=row?.data??row;
+    if(d?.turn===turn && Number.isInteger(d.step) && d.step>0)committed.set(d.step,d);
+  }
+  const steps=[...committed.values()].sort((a,b)=>a.step-b.step).map(d=>{
+    const action=d.decision||{},obs=d.observation,read=reads.get(d.step);
+    const hits=Object.keys(read?.hits||{});
+    for(const id of hits){
+      if(!hitsById.has(id))hitsById.set(id,[]);
+      hitsById.get(id).push(d.step);
+    }
+    const query=action.action==="search"?String(action.argument||"").trim().replace(/\s+/g," ").toLowerCase():"";
+    const original=queries.get(query);
+    if(query && Array.isArray(obs) && !original)queries.set(query,d.step);
+    return {step:d.step,type:action.action||"unknown",arg:String(action.argument??""),action,obs,
+      err:obs?.error||action.error,original,read,hits,progress:progress.get(d.step)};
+  });
+  const loops=[];
+  for(const s of steps) {
+    if(!s.original || !s.err)continue;
+    const last=loops.at(-1);
+    if(last && last.original===s.original && last.end===s.step-1){last.count++;last.end++;}
+    else loops.push({original:s.original,start:s.step,end:s.step,count:1});
+  }
+  const loop=loops.sort((a,b)=>b.count-a.count || b.end-a.end)[0];
+  const docs=new Map();
+  for(const [id,p] of prior.entries){
+    const doc=String(p.docid);
+    if(!docs.has(doc)) {
+      const title=prior.docs.get(doc)?.match(/^title:[ \t]*(.+)$/im)?.[1]?.trim();
+      docs.set(doc,{doc,title:title||"Document "+doc,ids:[]});
+    }
+    docs.get(doc).ids.push(id);
+  }
+  for(const doc of docs.values())doc.ids.sort((a,b)=>(discovery[b]??-1)-(discovery[a]??-1));
+  const tokens=pack?.tokens??index?.tokens??null;
+  return {turn,limit,prior,sourceCount:prior.entries.size,docs,steps,loop,ranked,packed,omitted,
+    tokens,query:start?.query||"",answer:result?.answer??null,result,index,groups,pack,owners,shared,
+    routes,checks,hitsById,decisions,discovery,delta:deltas.find(d=>d.session?.turn===turn)};
+}
+
+// Optional post-run comparison. Suggest sentences from different returned
+// sources only for explicit same-year requests. Never consult reference answers.
+function debugYears(data,step) {
+  if(!/\bsame (?:calendar )?year\b/i.test(data.query))return [];
+  const words=text=>new Set((text.toLowerCase().match(/[\p{L}]{4,}/gu)||[])
+    .filter(x=>!["this","that","same","year","when","what","with","from","have","were","which","then"].includes(x)));
+  const clause=data.query.split(/[.!?]/).find(s=>/\bsame (?:calendar )?year\b/i.test(s));
+  const clues=words(data.query), required=words(clause||data.query), options=[];
+  for(const [id,times] of data.hitsById){
+    const p=data.prior.entries.get(id);
+    if(!p || times[0]>step)continue;
+    const body=p.text.replace(/^---\s.*?\s---\s/s,"");
+    for(const fragment of body.split(/(?<=[.!?])\s+|[\r\n]+|,\s+(?:and|but)\s+/i)){
+      const matches=[...new Set(fragment.match(/\b[12]\d{3}\b/g)||[])];
+      if(matches.length!==1)continue;
+      const n=[...words(fragment)].filter(w=>clues.has(w)).length;
+      const overlap=[...words(fragment)].filter(w=>required.has(w)).length;
+      if(n<2||!overlap)continue;
+      options.push({id,doc:String(p.docid),year:matches[0],text:fragment.trim(),n:n+overlap});
+    }
+  }
+  options.sort((a,b)=>b.n-a.n||(data.discovery[b.id]??0)-(data.discovery[a.id]??0));
+  const first=options[0],second=options.find(x=>x.doc!==first?.doc);
+  return second?[first,second].sort((a,b)=>Number(a.year)-Number(b.year)):[];
+}
+
+function supportsDebugger(manifest){
+  return manifest?.kind==="websearch" && manifest.online_protocol==="online-persistent-subspaces-v2";
+}
+
+if(typeof module!=="undefined")Object.assign(module.exports,{webSearchDebug,debugYears,supportsDebugger});
+
+function debugQuestion(id,turn) {
+  state.caseSelection={id,turn};
+  state.caseFilter="";
+  setParameters({case:id,turn:turn+1,filter:null});
+  showTab("debug");
+}
+
+function createSearchDebugger(){
+  const root=$("debug"), board=$("pc-board"), side=$("pc-inspect");
+  const taskPicker=$("pc-task"), questionPicker=$("pc-question");
+  const stages=["scores","route","join","pack","actor"];
+  const byAttr=key=>[...root.querySelectorAll("["+key+"]")];
+  const titles=new Set(["Search question started","Question scored","PCMS indexed intersections",
+    "Historical evidence retrieved","Packed actor context","Recall progress","Persistent source index",
+    "Linked field decision","Candidate ranking","Supported constraints decision","Memory write committed",
+    "Source labels unavailable after provider refusal","Recovered incomplete indexing JSON"]);
+  const paths={
+    doc:'M6 2h8l5 5v15H5V2zM14 2v6h5M9 12h6M9 16h6',
+    concept:'M9 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M20 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M9 9l8-3M8 12l6 5',
+    right:'m9 6 6 6-6 6',left:'m15 6-6 6 6 6',down:'m6 9 6 6 6-6',
+    clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+    alert:'M10.3 4.5a2 2 0 0 1 3.4 0l8.1 14A1.7 1.7 0 0 1 20.3 21H3.7a1.7 1.7 0 0 1-1.5-2.5zM12 9v5M12 17v.4',
+    repeat:'m16 2 4 4-4 4M20 6H8a5 5 0 0 0-5 5v1M8 22l-4-4 4-4M4 18h12a5 5 0 0 0 5-5v-1',
+    play:'M7 4v16l13-8z',pause:'M7 5v14M17 5v14',
+    find:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+    archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
+    timeout:'M19 4v3l-5 5 5 5v3M5 4v3l5 5-5 5v3M4 3h16M4 21h16',
+    jump:'M5 12h14m-6-6 6 6-6 6',back:'M19 12H5m6-6-6 6 6 6',
+    fail:'M12 5v9M12 18v1',neq:'M5 9h14M5 15h14M16 4 8 20'
+  };
+
+  const view={};
+  let source,data,timer,previous,task,turn;
+  const count=(n,label)=>n+" "+label+(n===1?"":"s");
+  const compact=s=>String(s??"").replace(/\s+/g," ").trim();
+  const cut=(s,n)=>s.length>n?s.slice(0,n-1)+"…":s;
+  const number=v=>Number.isFinite(v)?v.toFixed(2):"—";
+  const tint=(el,key)=>{el.style.setProperty("--key",key);return el;};
+  const lavender="var(--lilac)",mint="var(--aqua)",blue="var(--blue)",warn="var(--amber)",red="var(--hot)";
+  const origin=id=>String(data.prior.entries.get(id)?.docid??"");
+  const color=id=>data.packed.includes(id)?mint:data.hitsById.has(id)?lavender:blue;
+  const pageSize=8;
+  const spinner=(text)=>{ $("pc-loading").hidden=false;$("pc-loading").textContent=text; };
+  function picture(key,size=16){
+    const svg=svgNode("svg",{viewBox:"0 0 24 24",width:size,height:size,fill:key==="play"?"currentColor":"none",
+      stroke:"currentColor","stroke-width":key==="pause"?3:1.75,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"});
+    svg.append(svgNode("path",{d:paths[key] || glyphs[key]}));return svg;
+  }
+  function tool(name,key,fn){
+    const b=button("",fn); b.append(picture(key)); b.title=name;b.setAttribute("aria-label",name);return b;
+  }
+  function textLink(name,fn,key="arrow"){
+    const b=button(name,fn,"pc-source");b.append(picture(key,14));return b;
+  }
+  function optionList(el,items,value){
+    const k=JSON.stringify(items);
+    if(k!==el.dataset.items){
+      el.replaceChildren(...items.map(([v,label])=>new Option(label,v)));
+      el.dataset.items=k;
+    }
+    el.value=String(value);
+  }
+  function stop(){
+    if(timer)clearInterval(timer);
+    timer=null;
+    $("pc-play").replaceChildren(picture("play"));$("pc-play").setAttribute("aria-label","Play actions");
+  }
+  function clear(){
+    stop();source=null;data=null;previous=null;
+    side.replaceChildren();board.replaceChildren();$("pc-replay").hidden=true;
+  }
+  function params(){
+    setParameters({case:task.id,turn:turn+1,at:view.follow?null:view.step,inspect:view.panel,
+      evidence:view.pid||null,map:view.mode,groupPage:view.groupPage||null,rankPage:view.rankPage||null});
+  }
+  function selectTask(id,q){
+    state.caseSelection={id,turn:q};state.caseFilter="";
+    setParameters({case:id,turn:q+1,filter:null});
+    void refresh(info());
+  }
+  function currentStep(){return data.steps.find(r=>r.step===view.step);}
+  function pick(patch,playing=false){
+    if(!playing)stop();
+    if(patch.panel==="passage" && view.panel!=="passage")previous={...view};
+    Object.assign(view,{pid:"",rankPage:0},patch);
+    params();render();
+  }
+  function go(step,playing=false){
+    if(!data.steps.some(s=>s.step===step))return;
+    pick({step,mode:"all",panel:"step",groupPage:0,follow:false},playing);
+  }
+  function move(by,playing=false){
+    const next=data.steps[data.steps.findIndex(s=>s.step===view.step)+by];
+    if(next)go(next.step,playing);
+    if(!next || next===data.steps.at(-1))stop();
+  }
+  function toGraph(key){
+    const n=view.mode==="changes"?turn+1:turn;
+    const space=key||"";
+    state.caseSelection={id:task.id,turn};state.graph=null;
+    setParameters({case:task.id,turn:turn+1,graph:"subspaces",space,asof:n||null,browse:null,lookup:null,find:null});
+    showTab("results");
+    $("results").querySelector(".graph-header")?.scrollIntoView({block:"start"});
+  }
+  function choose(id){
+    if(!passage(id))return;
+    pick({panel:"passage",pid:id,follow:false});
+  }
+  function mainView(mode){
+    const panel=mode==="year"?"compare":mode==="changes"?"changes":"scores";
+    pick({panel,mode,groupPage:0});
+  }
+  function back(){
+    if(view.panel==="passage"&&previous){const prior=previous; previous=null;pick(prior);}
+    else if(view.mode==="changes")mainView("changes");
+    else if(data.years.length)mainView("year");
+    else mainView("all");
+  }
+  function showStage(panel){
+    pick({panel,mode:"all",groupPage:0});
+  }
+  function wire(){
+    byAttr("data-i").forEach(e=>e.append(picture(e.dataset.i)));
+    byAttr("data-stage").forEach(b=>b.onclick=()=>showStage(b.dataset.stage));
+    byAttr("data-map").forEach(b=>b.onclick=()=>mainView(b.dataset.map));
+    taskPicker.onchange=()=>{
+      const next=graphTasks(info()).find(x=>x.id===Number(taskPicker.value));
+      if(next)selectTask(next.id,next.turn);
+    };
+    questionPicker.onchange=()=>selectTask(task.id,Number(questionPicker.value));
+    $("pc-outcome").onclick=()=>inspectCase(task.id,turn);
+    $("pc-prev").onclick=()=>move(-1);
+    $("pc-next").onclick=()=>move(1);
+    $("pc-play").onclick=()=>{
+      if(timer){stop();return;}
+      if(!data?.steps.length)return;
+      go(data.steps.at(-1).step===view.step?data.steps[0].step:view.step,true);
+      $("pc-play").replaceChildren(picture("pause"));$("pc-play").setAttribute("aria-label","Pause actions");
+      timer=setInterval(()=>move(1,true),1800);
+    };
+    $("pc-follow").onclick=()=>pick({follow:!view.follow,step:data.steps.at(-1)?.step??0,panel:"step",mode:"all",groupPage:0});
+    $("pc-loop").onclick=()=>{
+      const {start,end}=data.loop;
+      go(view.panel==="step"&&view.step>=start&&view.step<end?view.step+1:start);
+    };
+    new ResizeObserver(()=>{if(data&&state.tab==="debug"){drawGraph();columns();}}).observe(board);
+  }
+
+  // Read the same files as Overview. Fetch only complete lines and signed-off
+  // index deltas, never worker input or a later question's memory as prior state.
+  async function load(g){
+    let batch;
+    do{
+      batch=await get("memory",{run:g.run,case:"task-"+g.id,after:g.offset});
+      if(g!==source)return;
+      for(const row of batch.events){
+        if(titles.has(row.title) || (row.title==="Jev relevance response" &&
+            String(row.data?.concept).includes('"requirement"')))g.events.push(row);
+      }
+      g.offset=batch.next;
+    }while(!batch.caught_up);
+    try {await graphActions(g);} catch(e){if(e.status!==404||g.actions.length)throw e;}
+    if(g!==source)return;
+    for(const ev of g.events){
+      const i=ev.data?.turn;
+      if(ev.title!=="Persistent source index"||!Number.isInteger(i)||i>g.turn||g.deltas.has(i))continue;
+      const base="task-"+g.id+"/online-"+(i+1);
+      const delta=JSON.parse(await artifactText(g.run,base+"/delta.json"));
+      if(g!==source)return;
+      if(delta.session?.turn!==i||!delta.memberships)throw new Error("Missing membership data for Q"+(i+1));
+      g.deltas.set(i,delta);
+    }
+    const deltas=[...g.deltas.values()].sort((a,b)=>a.session.turn-b.session.turn);
+    if(deltas.some((d,i)=>d.session.turn!==i))throw new Error("A memory checkpoint is missing.");
+    const key=[g.turn,g.events.length,g.actions.length,deltas.length,g.live,g.blocked].join("/");
+    if(!g.error && key===g.drawn)return;
+    const same=data?.turn===g.turn;
+    if(!g.snapshot || g.snapshot.through!==Math.min(g.turn,deltas.length))
+      g.snapshot=subspaceSnapshot(deltas,g.events,g.turn);
+    const fresh=webSearchDebug({...g,deltas});
+    const last=fresh.steps.at(-1)?.step??0;
+    fresh.years=fresh.result?debugYears(fresh,last):[];
+    if(fresh.delta){
+      if(!g.after)g.after=subspaceSnapshot(deltas,g.events,g.turn+1);
+      fresh.after=g.after;
+      fresh.gaps=g.events.filter(e=>e.title==="Source labels unavailable after provider refusal"&&e.data.turn===g.turn)
+        .flatMap(e=>e.data.passage_ids||[]);
+    }
+    data=fresh;
+    if(!same){
+      const url=new URLSearchParams(location.search);
+      const at=Number(url.get("at"));
+      const mode=url.get("map") || (data.years.length?"year":"all");
+      const pid=url.get("evidence");
+      const panel=url.get("inspect");
+      const valid=mode==="year"&&data.years.length || mode==="changes"&&data.after || mode==="all";
+      const chosen=valid?mode:"all";
+      const defaultPanel=chosen==="year"?"compare":chosen==="changes"?"changes":data.index?"scores":"step";
+      Object.assign(view,{mode:chosen,step:data.steps.some(row=>row.step===at)?at:last,
+        follow:g.live&&!at,groupPage:Math.max(0,parseInt(url.get("groupPage"))||0),
+        rankPage:Math.max(0,parseInt(url.get("rankPage"))||0),pid:"",
+        panel:stages.includes(panel)||panel==="step"?panel:defaultPanel});
+      if(pid && passage(pid)){view.pid=pid;view.panel="passage";}
+      root.scrollTop=0;$("pc-details").open=false;
+    }else if(view.follow||!view.step)view.step=last;
+    if(!view.step&&view.panel==="step")view.panel=data.index?"scores":"actor";
+    $("pc-loading").hidden=true;$("pc-replay").hidden=false;
+    render(same);g.drawn=key;
+  }
+  async function refresh(run){
+    if(state.tab!=="debug"||!supportsDebugger(run?.manifest))return;
+    const tasks=graphTasks(run).sort((a,b)=>a.id-b.id);
+    $("pc-outcome").hidden=!tasks.length;
+    if(!tasks.length){
+      clear();spinner("No question has started yet.");taskPicker.replaceChildren();questionPicker.replaceChildren();
+      delete taskPicker.dataset.items;delete questionPicker.dataset.items;return;
+    }
+    const selected=state.caseSelection;
+    task=tasks.find(t=>t.id===selected?.id)||tasks.find(t=>t.active)||tasks[0];
+    turn=task.id===selected?.id?Math.min(selected.turn,task.turn):task.turn;
+    const live=!!task.active && task.turn===turn,blocked=!!task.blocked && task.turn===turn;
+    optionList(taskPicker,tasks.map(t=>[t.id,"Task "+t.id+(t.active?" (active)":"")]),task.id);
+    optionList(questionPicker,Array.from({length:task.turn+1},(_,i)=>[i,"Question "+(i+1)]),turn);
+    $("pc-current").textContent=blocked?"Provider blocked":live?"Live trace":"Saved replay";
+    if(!source || source.run!==run.id || source.id!==task.id || source.turn!==turn){
+      clear();spinner("Loading recorded evidence…");
+      state.caseSelection={id:task.id,turn};
+      setParameters({case:task.id,turn:turn+1});
+      source={id:task.id,run:run.id,turn,limit:run.manifest.max_steps,offset:0,actions:[],events:[],deltas:new Map()};
+    }
+    const g=source;
+    g.hold=blocked?run.search.blocked.find(b=>b.id===task.id && b.turn===turn):null;
+    const signature=[live,blocked,live?task.step:"",live?task.operation:"",task.done,run.status].join("/");
+    if(g.busy || (!g.error && g.signature===signature && (!live || Date.now()<g.refreshAt)))return;
+    Object.assign(g,{live,blocked,busy:true});
+    try{
+      await load(g);
+      g.error=false;g.signature=signature;g.refreshAt=Date.now()+6500;
+    }catch(error){
+      if(source!==g)return;
+      g.error=true;
+      spinner(error.status===404&&live?"Waiting for the first saved event…":"Could not read the recorded evidence. "+error.message);
+      $("pc-loading").append(button("Retry",()=>void refresh(info())));
+    }finally{g.busy=false;}
+  }
+  function passage(id){
+    const snapshot=view.mode==="changes"?data.after:data.prior;
+    return snapshot?.entries.get(id)||snapshot?.archive.get(id);
+  }
+  function titleFor(id){
+    const p=passage(id);
+    return data.docs.get(String(p?.docid))?.title ||
+      data.after?.docs.get(String(p?.docid))?.match(/^title:[ \t]*(.+)$/im)?.[1]?.trim() ||
+      (p?.docid?"Document "+p.docid:p?.kind||id);
+  }
+  function textRow(title,text){
+    side.append(node("div",title,"pc-caption"),node("div",text,"pc-text"));
+  }
+  function expand(name,value){
+    const d=node("details");
+    d.append(node("summary",name),node("pre",typeof value==="string"?value:pretty(value)));
+    side.append(d);
+  }
+  function list(ids,extra=()=>"",target=side){
+    const box=node("div","","pc-list");
+    let offset=0;
+    function more(){
+      const next=ids.slice(offset,offset+8);
+      for(const id of next){
+        const p=passage(id);
+        const b=tint(button("",()=>choose(id),"pc-listrow"),color(id));
+        const title=titleFor(id);
+        const text=node("span",cut(title,32),"pc-rname");
+        text.append(node("small",id));b.title=title+(p?"\n"+p.text:"");
+        b.append(text,node("b",extra(id)),picture("right",13));b.disabled=!p;
+        box.append(b);
+      }
+      offset+=next.length;
+      if(offset<ids.length){
+        const b=button("Show more",()=>{b.remove();more();},"pc-source");box.append(b);
+      }
+    }
+    more();target.append(box);
+  }
+  function pager(offset,total,size,change){
+    const page=node("div","","pc-pager");
+    const a=tool("Previous page","left",()=>change(offset-1)),b=tool("Next page","right",()=>change(offset+1));
+    a.disabled=!offset;b.disabled=(offset+1)*size>=total;
+    page.append(a,node("span",(offset*size+1)+"–"+Math.min((offset+1)*size,total)+" of "+total),b);
+    return page;
+  }
+  function heading(title,allowBack=true){
+    const h=node("div","","pc-heading");
+    h.append(node("h3",title));
+    if(allowBack)h.append(tool("Back to evidence","back",back));
+    side.append(h);
+  }
+  function inspectPassage(){
+    const id=view.pid,p=passage(id);
+    if(!p){heading("Evidence unavailable");return;}
+    const doc=String(p.docid);
+    const title=titleFor(id);
+    heading(cut(title,70));
+    side.querySelector("h3").title=title;
+    const line=tint(node("div","","pc-line"),color(id));
+    line.append(node("span",id),node("strong",Number.isFinite(data.discovery[id])?"Jev "+number(data.discovery[id]):p.kind));
+    const quote=tint(node("blockquote",p.text,"pc-passage-text"),ink(doc));
+    const year=data.years.find(f=>f.id===id)?.year;
+    if(year && view.mode==="year"){
+      const i=p.text.indexOf(year);
+      if(i>=0)quote.replaceChildren(p.text.slice(0,i),node("mark",year),p.text.slice(i+year.length));
+    }
+    side.append(line,quote);
+    const saved=(p.turns||[p.turn]).filter(Number.isInteger).map(q=>"Q"+(q+1));
+    if(saved.length)side.append(node("div","Saved in "+saved.join(", "),"pc-caption"));
+    if(p.kind==="source" && view.mode!=="changes"){
+      if(data.pack||data.index)side.append(node("div",data.packed.includes(id)?"In initial prompt":
+        data.omitted.includes(id)?"Selected but omitted during packing":"Absent from initial prompt","pc-hint"));
+      const hits=data.hitsById.get(id)||[];
+      if(hits.length)side.append(textLink("First returned at step "+hits[0],()=>go(hits[0])));
+    }
+    if(p.kind==="source") {
+      const n=turn+Number(view.mode==="changes");
+      if(n)side.append(textLink("Open in subspaces",()=>toGraph("passage:"+id)));
+      if(view.mode!=="changes")for(const c of data.checks.get(id)?.values()||[])
+        expand("Requirement score "+number(c.score),c.requirement);
+      if(p.labels?.size)expand(count(p.labels.size,"linked concept"),[...p.labels].join("\n"));
+      const ids=view.mode==="changes"?[...data.after.entries].filter(([,row])=>String(row.docid)===doc).map(([k])=>k):
+        data.docs.get(doc)?.ids;
+      if(ids?.length>1 && ids.includes(id)){
+        const page=pager(ids.indexOf(id),ids.length,1,i=>choose(ids[i]));
+        page.querySelector("span").textContent="Passage "+(ids.indexOf(id)+1)+" of "+ids.length;
+        side.append(page);
+      }
+    }else if(p.references?.length)expand("Supporting quotes",p.references);
+  }
+  function compareYears(){
+    const mismatch=data.years[0].year!==data.years[1].year;
+    const line=node("div","","pc-compare");
+    line.style.color=mismatch?red:mint;
+    line.append(picture(mismatch?"neq":"check",19),node("span",mismatch?"Year mismatch":"Years match"));
+    side.append(line,node("div","Post-run comparison of two recalled excerpts. Check that the dates refer to the events in the question.","pc-hint"));
+    for(const fact of data.years){
+      const item=tint(node("div","","pc-item"),ink(fact.doc));
+      const name=node("span",cut(sourceLabel(fact.doc),32));name.title=titleFor(fact.id);
+      const h=node("div","","pc-line");h.append(name,node("strong",fact.year));
+      const quote=node("blockquote"),at=fact.text.indexOf(fact.year);
+      const left=fact.text.slice(0,at),right=fact.text.slice(at+4);
+      quote.append("“"+(left.length>78?"…"+left.slice(-76):left),node("mark",fact.year),cut(right,86)+"”");
+      const b=textLink(fact.id,()=>choose(fact.id),"right");b.prepend(picture("doc",14));
+      item.append(h,quote,b);side.append(item);
+    }
+  }
+  function ranked(){
+    const ids=data.ranked.map(r=>r.id);
+    heading(ids.length?"Jev ranking":"Source passages",!!data.years.length);
+    if(!ids.length){
+      side.append(node("div",!turn?"This question started with empty memory.":data.index?
+        "No full-archive discovery scores were recorded.":data.sourceCount?
+        "No discovery scores recorded for this question.":"No prior source passages were recorded.","pc-hint"));
+      ids.push(...data.prior.entries.keys());
+    }else if(Number.isFinite(data.index.checked))
+      side.append(node("div",count(data.index.checked,"verification check")+" across requirements","pc-hint"));
+    if(!ids.length)return;
+    const n=6;
+    view.rankPage=Math.min(view.rankPage,Math.floor((ids.length-1)/n));
+    list(ids.slice(view.rankPage*n,view.rankPage*n+n),k=>number(data.discovery[k]));
+    if(ids.length>n)side.append(pager(view.rankPage,ids.length,n,p=>pick({panel:"scores",rankPage:p})));
+  }
+  function routing(){
+    heading(data.routes.length?"Unresolved route":"Routing");
+    if(data.routes.length){
+      side.append(node("div","PCMS checked the original question after rejecting "+count(data.routes.length,"route")+".","pc-hint"));
+      for(const why of new Set(data.routes))textRow("Recorded reason",why);
+    }
+    if(!data.groups.length)side.append(node("div","No indexed route recorded.","pc-hint"));
+    for(const g of data.groups){
+      if(g.unresolved_route?.length)continue;
+      textRow("Target",g.target);
+      if(g.owner)textRow("Owner",g.owner);
+      for(const [condition,labels] of Object.entries(g.conditions||{})){
+        textRow(condition,labels?.length?labels.join(", "):"No concept labels");
+      }
+    }
+    side.append(textLink("Inspect intersection",()=>showStage("join")));
+  }
+  function joins(){
+    heading("Intersection");
+    if(!data.index){side.append(node("div","No recorded intersection.","pc-hint"));return;}
+    for(const g of data.groups){
+      const shared=g.passage_intersection||[],owners=g.verified?.intersection||[];
+      textRow(count(Object.keys(g.conditions||{}).length,"condition"),g.target);
+      side.append(node("div",count(owners.length,"shared owner")+", "+count(shared.length,"matching passage"),"pc-caption"));
+      if(owners.length)side.append(node("div",owners.join(", "),"pc-text"));
+      if(shared.length)list(shared);
+      if(g.gaps?.length)expand("Unsatisfied conditions",g.gaps);
+      if(g.verified?.memberships)expand("Verified memberships",g.verified.memberships);
+    }
+    if(data.checks.size){
+      const scores=new Map([...data.checks].map(([key,v])=>[key,Math.max(...Array.from(v.values(),x=>x.score))]));
+      side.append(node("div","Highest recorded requirement score per passage","pc-caption"));
+      list([...scores.keys()].sort((a,b)=>scores.get(b)-scores.get(a)),id=>number(scores.get(id)));
+    }
+  }
+  function packing(){
+    heading("Initial memory prompt");
+    if(!data.pack&&!data.index){side.append(node("div","No prompt recorded yet.","pc-hint"));return;}
+    if(data.packed.length){
+      side.append(node("div",count(data.packed.length,"delivered passage"),"pc-hint"));
+      list(data.packed);
+    }else side.append(node("div",data.pack?.initial_ids?.length===0?
+      "No passages reached packing. The token budget did not remove any.":"No passage IDs were delivered.","pc-hint"));
+    if(data.omitted.length){
+      side.append(node("div","Omitted during packing","pc-caption"));
+      list(data.omitted);
+    }
+    const text=data.pack?.context??data.index?.context;
+    if(text)expand("Exact memory prompt",text);
+    const first=data.steps.find(s=>s.hits.length);
+    if(first)side.append(textLink("First later retrieval at step "+first.step,()=>go(first.step)));
+  }
+  function actor(){
+    heading("Actor decisions");
+    if(data.result)textRow("Submitted answer",data.answer||"No answer submitted");
+    const tally=(k)=>data.steps.filter(s=>s.type===k&&!s.err).length;
+    textRow("Actions",tally("search")+(tally("search")===1?" search, ":" searches, ")+
+      count(tally("get_document"),"document")+" opened, "+data.steps.filter(s=>s.err).length+" rejected");
+    const recalled=data.steps.filter(s=>s.hits.length);
+    if(recalled.length)textRow("Later history reads",count(recalled.length,"read")+", "+
+      count([...data.hitsById.keys()].filter(k=>data.prior.entries.has(k)).length,"distinct source passage"));
+    if(data.loop)side.append(textLink("First repeat in longest sequence",()=>go(data.loop.start)));
+    if(data.result?.citations?.length)expand("Citations",data.result.citations);
+    for(const {title,data:record} of data.decisions)expand(title,record);
+    for(const s of data.steps.filter(s=>s.type==="recall")){
+      side.append(textLink("Recall at step "+s.step+(s.progress?.new?" ("+s.progress.new.length+" new)":""),()=>go(s.step)));
+    }
+    if(data.steps.length)side.append(textLink("Inspect final recorded step",()=>go(data.steps.at(-1).step)));
+  }
+  function changes(){
+    heading("After question "+(turn+1),false);
+    const patch=data.delta.memberships,session=data.delta.session;
+    const newIds=Object.keys(session.entries||{}).filter(k=>data.after.entries.has(k));
+    textRow("Source passages",data.sourceCount+" before, "+data.after.entries.size+" after");
+    textRow("Memory records",Object.keys(patch.added||{}).length+" added, "+(patch.retired||[]).length+" retired");
+    if(data.gaps.length){
+      side.append(node("div","Saved without inferred labels","pc-note"));list(data.gaps);
+    }
+    if(newIds.length){
+      side.append(node("div",count(newIds.length,"new passage"),"pc-caption"));
+      list(newIds);
+    }
+    if(Object.keys(patch.added||{}).length)expand("New record links",patch.added);
+    if(patch.retired?.length)expand("Retired records",patch.retired);
+    side.append(textLink("Open checkpoint in subspaces",()=>toGraph("")));
+  }
+  function inspectStep(){
+    const s=currentStep();
+    if(!s){heading("Awaiting a saved action");return;}
+    const [ic,name,key]=stepStyle(s);
+    heading("Step "+s.step);
+    const status=node("div","","pc-meta");status.style.color=key;status.append(picture(ic),name);side.append(status);
+    if(s.arg)textRow(s.type==="search"?"Search query":"Argument",s.arg);
+    if(s.err)textRow("Tool response",String(s.err));
+    if(s.original)side.append(textLink("Original search at step "+s.original,()=>go(s.original)));
+    if(s.step===data.limit && !data.answer && data.loop)side.append(textLink("Go to repeated searches",()=>go(data.loop.start)));
+    if(s.type==="get_document"&&s.obs?.text){
+      textRow("Opened document",s.obs.text.match(/^title:[ \t]*(.+)$/im)?.[1]||s.obs.docid);
+      expand("Document text",s.obs.text);
+    }
+    if(Array.isArray(s.obs))expand(count(s.obs.length,"search result"),s.obs);
+    if(s.hits.length){
+      const next=s.progress?.new||[];
+      side.append(node("div",count(s.hits.length,"history hit")+(s.progress?", "+next.length+" new":""),"pc-caption"));
+      list(s.hits,id=>number(s.read.scores?.[id]));
+    }
+    if(s.action.note)textRow("Actor note",s.action.note);
+    expand("Recorded action",s.action);
+    if(!Array.isArray(s.obs)&&!s.obs?.text&&s.obs)expand("Recorded observation",s.obs);
+  }
+  function inspect(preserve){
+    const old=side.scrollTop;
+    const key=[task.id,turn,view.panel,view.pid,view.panel==="step"?view.step:""].join("/");
+    const keep=preserve && side.dataset.key===key;
+    const open=keep?[...side.querySelectorAll("details[open] summary")].map(s=>s.textContent):[];
+    side.dataset.key=key;
+    side.replaceChildren();
+    const hold=source.hold;
+    if(hold&&!data.result)
+      side.append(node("div",(hold.reason||"Provider request blocked")+" at step "+hold.step+
+        ". This question is unscored.","pc-note"));
+    const handlers={scores:ranked,route:routing,join:joins,pack:packing,actor,compare:compareYears,
+      changes,step:inspectStep,passage:inspectPassage};
+    handlers[view.panel]();
+    for(const d of side.querySelectorAll("details"))if(open.includes(d.querySelector("summary")?.textContent))d.open=true;
+    side.scrollTop=keep?old:0;
+  }
+  function ink(doc){
+    const i=data.years.findIndex(y=>y.doc===doc);
+    return i===0?lavender:i===1?mint:blue;
+  }
+  function sourceLabel(doc){
+    const fact=data.years.find(y=>y.doc===doc);
+    const entry=data.prior.entries.get(fact?.id);
+    for(const label of entry?.labels||[]){
+      const owners=data.prior.spaces.get(label)?.passages.get(fact.id)?.owners;
+      if(owners?.size===1)return [...owners][0].replace(/ \[\d+\]$/,"");
+    }
+    return data.docs.get(doc)?.title||doc;
+  }
+  function satellites(doc){
+    const list=[],seen=new Set([sourceLabel(doc)]);
+    for(const id of data.docs.get(doc).ids)for(const label of data.prior.entries.get(id)?.labels||[]){
+      for(const name of data.prior.spaces.get(label)?.passages.get(id)?.owners||[]){
+        const text=name.replace(/ \[\d+\]$/,"");
+        if(seen.has(text))continue;
+        seen.add(text);list.push({id,text});
+      }
+    }
+    return list.slice(0,2);
+  }
+
+  function drawGraph(){
+    const w=board.clientWidth,h=board.clientHeight,foot=$("pc-legend");
+    if(!w||!h||!data)return;
+    const small=w<440,tight=w<550;
+    const prev=document.activeElement?.dataset?.point;
+    const drawing=svgNode("svg",{class:"pc-drawing","aria-hidden":"true"});
+    board.replaceChildren(drawing);foot.replaceChildren();
+    function line(a,b,key,alpha=.5,width=1,dash="none"){
+      drawing.append(svgNode("line",{x1:a[0],x2:b[0],y1:a[1],y2:b[1],stroke:key,opacity:alpha,
+        "stroke-width":width,"stroke-dasharray":dash}));
+    }
+    function point(at,kind,key,size,label,content,what,fn,id,slot="",pressed=false){
+      const b=tint(button("",fn,"pc-point pc-"+kind),key);
+      b.dataset.point=id;b.title=what;
+      Object.assign(b.style,{left:at[0]+"px",top:at[1]+"px",width:size[0]+"px",height:size[1]+"px"});
+      b.setAttribute("aria-label",what);b.setAttribute("aria-pressed",String(pressed));
+      const disc=node("span","","pc-disc");disc.append(content);b.append(disc);
+      if(label)b.append(node("span",label,"pc-label "+slot));
+      board.append(b);return b;
+    }
+    function dot(pos,id,key,size,dim=false){
+      const b=point(pos,"dot",key,[15,15],"","",id+" "+cut(compact(passage(id)?.text),120),()=>choose(id),
+        "passage-"+id,"",view.pid===id);
+      b.style.setProperty("--size",size+"px");if(dim&&view.pid!==id)b.style.opacity=".4";
+      if(view.pid===id)b.style.zIndex=3;
+      return b;
+    }
+    function tag(key,text,dash=false){
+      const el=node("span","","pc-tag");
+      el.append(tint(node("i","",dash?"pc-dash":""),key),text);foot.append(el);
+    }
+    if(view.mode==="year"&&data.years.length){
+      const cy=Math.round(h*.49),offset=Math.min(w*(small?.16:.131),95),centers=[];
+      data.years.forEach(({id,doc,year},index)=>{
+        const col=ink(doc),sign=index?1:-1;
+        const yearPos=[w/2+sign*offset,cy],hub=[w/2+sign*w*(small?.29:.315),small?cy-70:cy];
+        centers.push(yearPos);
+        line(hub,yearPos,col,.55,1.4);
+        const leaves=satellites(doc);
+        const pins=[[w/2+sign*w*(small?.235:.246),small?53:h*.17],
+          [w/2+sign*w*(small?.252:.248),small?h-56:h*.827]];
+        const positions=small?
+          [[.13,.37],[.172,.683],[.375,.192],[.41,.295],[.39,.68],[.34,.775],[.155,.246],[.057,.36],[.427,.126],[.086,.735],[.398,.566],[.088,.246]]:
+          [[-.086,-.111],[-.043,.219],[.079,-.181],[.115,.1],[.041,-.242],[.102,.22],
+           [-.041,-.25],[.107,-.049],[.146,-.226],[-.103,.183],[.012,-.15],[.031,.247]];
+        const subset=[...new Set([id,...leaves.map(x=>x.id),...data.docs.get(doc).ids])].slice(0,positions.length);
+        subset.forEach((pid,j)=>{
+          const [x,y]=positions[j];
+          const pos=small?[w/2+sign*w*x,h*y]:[hub[0]+sign*w*x,cy+h*y];
+          line(hub,pos,col,view.pid===pid?.95:.36,view.pid===pid?1.8:1);
+          if(pid===id)line(pos,yearPos,col,.38);
+          leaves.forEach((leaf,k)=>{if(leaf.id===pid)line(pos,pins[k],col,.45);});
+          dot(pos,pid,col,4+Math.round((data.discovery[pid]??.5)*6));
+        });
+        const size=tight?40:48;
+        const main=point(hub,"main",col,[size,size],sourceLabel(doc),picture("doc",tight?21:24),
+          titleFor(id),()=>choose(id),"doc-"+doc,"under");
+        main.style.setProperty("--labelw",Math.min(w*.31,172)+"px");
+        leaves.forEach((leaf,i)=>{
+          line(hub,pins[i],col,.58,1.4);
+          const size=tight?27:31;
+          const b=point(pins[i],"minor",col,[size,size],leaf.text,picture("concept",16),leaf.text,()=>choose(leaf.id),
+            "owner-"+doc+"-"+i,i?"":"above",view.pid===leaf.id);
+          b.style.setProperty("--labelw",Math.min(192,w*.43)+"px");
+        });
+        point(yearPos,"year",col,[tight?49:62,tight?34:39],id,year,"Inspect "+id,()=>choose(id),"date-"+doc,"",view.pid===id);
+      });
+      const radius=tight?25:32,match=data.years[0].year===data.years[1].year,emphasis=match?mint:red;
+      line([centers[0][0]+radius,cy],[centers[1][0]-radius,cy],emphasis,.9,1.6,"4 4");
+      point([w/2,cy],"cross",emphasis,[24,24],"Same year?",picture(match?"check":"neq",16),"Compare the two years",()=>mainView("year"),"year","above");
+      tag(lavender,"Source 1");tag(mint,"Source 2");tag(emphasis,"Post-run check",true);
+    }else{
+      const changed=view.mode==="changes";
+      const panel=view.panel==="passage"?previous?.panel:view.panel;
+      const r=panel==="step"?currentStep():null;
+      const hits=new Set(r?r.hits:panel==="pack"?data.packed:panel==="join"?data.shared:
+        panel==="route"?data.checks.keys():panel==="actor"?data.hitsById.keys():[]);
+      const hitLabel=r?"Step "+r.step+" hits":panel==="join"?"Intersection":panel==="route"?"Checked":"Later retrieval";
+      const docs=new Map();
+      const add=(id,doc)=>{
+        if(!docs.has(doc))docs.set(doc,[]);
+        docs.get(doc).push(id);
+      };
+      if(changed){
+        for(const [id,p] of data.after.entries)add(id,String(p.docid));
+      }else for(const [doc,g] of data.docs)docs.set(doc,g.ids);
+      function status(id){
+        if(!changed){
+          if(hits.has(id)&&panel!=="pack")return "hit";
+          if(data.packed.includes(id))return "packed";
+          return "saved";
+        }
+        const before=data.prior.entries.get(id),after=data.after.entries.get(id);
+        if(!before)return "added";
+        if([...before.labels].some(k=>!after.labels.has(k)))return "removed";
+        if([...after.labels].some(k=>!before.labels.has(k)))return "updated";
+        return "saved";
+      }
+      const colors={saved:blue,hit:lavender,packed:mint,added:mint,removed:red,updated:warn};
+      const items=Array.from(docs,([doc,ids])=>{
+        const first=ids.find(k=>hits.has(k))||ids.find(k=>status(k)!=="saved")||ids[0];
+        const target=ids.includes(view.pid)?view.pid:first;
+        const focused=!!r?.obs?.docid && String(r.obs.docid)===doc;
+        const priority=focused||ids.some(k=>hits.has(k))?2:ids.some(k=>status(k)!=="saved")?1:0;
+        return {doc,ids,target,priority,focused,rank:data.discovery[first]??-1};
+      });
+      items.sort((a,b)=>b.priority-a.priority || b.rank-a.rank);
+      if(!items.length){
+        const msg=node("div","","pc-empty");
+        msg.append(node("b",turn?"No prior passages recorded":"Empty starting memory"));
+        if(r?.type==="search"&&Array.isArray(r.obs))msg.append(node("span",count(r.obs.length,"search result")+" at step "+r.step));
+        if(data.delta)msg.append(textLink("Inspect saved changes",()=>mainView("changes")));
+        board.append(msg);return;
+      }
+      const selected=items.findIndex(o=>o.ids.includes(view.pid));
+      if(selected>=0)view.groupPage=Math.floor(selected/pageSize);
+      view.groupPage=Math.min(view.groupPage,Math.floor((items.length-1)/pageSize));
+      const start=view.groupPage*pageSize,page=items.slice(start,start+pageSize);
+      const cells=Math.min(small?2:page.length<=6?3:4,page.length);
+      const cw=w/cells,ch=h/Math.ceil(page.length/cells),radius=Math.min(80,cw*.37,ch*.33);
+      page.forEach(({doc,ids,target,focused,priority},i)=>{
+        const cx=(i%cells+.5)*cw,cy=(Math.floor(i/cells)+.43)*ch;
+        const col=focused?mint:colors[status(target)];
+        const dim=Boolean(view.pid||hits.size)&&!ids.includes(view.pid)&&!priority;
+        // Keep every passage inspectable even in very large documents. The
+        // visible marks are a bounded sample. The inspector lists all IDs.
+        const points=[...new Set([target,...ids.filter(k=>hits.has(k)),...ids])].slice(0,Math.max(8,Math.floor(radius*radius/80)));
+        points.forEach((id,j)=>{
+          const angle=j*2.399963+i,d=21+(radius-21)*Math.sqrt((j+.5)/points.length);
+          const pos=[cx+Math.cos(angle)*d,cy+Math.sin(angle)*d];
+          const on=hits.has(id)||view.pid===id;
+          const key=colors[status(id)];
+          line([cx,cy],pos,key,on?.95:dim?.15:.32,on?2:1);
+          dot(pos,id,key,on?9:Math.max(4,(data.discovery[id]??.65)*9),dim);
+        });
+        const title=titleFor(target);
+        const label=title.replace(/ - Wikipedia$/i,"");
+        const b=point([cx,cy],"cluster",col,[32,32],label,String(ids.length),title+", "+
+          count(ids.length,"passage")+", "+points.length+" shown",()=>choose(target),"doc-"+doc,"",ids.includes(view.pid)||focused);
+        b.style.setProperty("--labelw",(cw-6)+"px");b.querySelector(".pc-label").style.top=(radius+21)+"px";
+      });
+      if(changed){
+        tag(mint,"New passage");tag(warn,"Link added");tag(red,"Link removed");tag(blue,"Unchanged");
+      }else {
+        tag(blue,count(data.sourceCount,"prior passage"));
+        if(data.packed.length)tag(mint,"Initial prompt");
+        if(panel!=="pack"&&[...hits].some(k=>data.prior.entries.has(k)))tag(lavender,hitLabel);
+      }
+      if(items.length>pageSize){
+        const el=pager(view.groupPage,items.length,pageSize,n=>pick({panel:panel||"scores",groupPage:n,rankPage:view.rankPage}));
+        el.className="pc-turn-page";foot.append(el);
+      }
+    }
+    if(prev)Array.from(board.querySelectorAll("[data-point]")).find(b=>b.dataset.point===prev)?.focus({preventScroll:true});
+  }
+  function stepStyle(s) {
+    if(s.step===data.limit && data.result&&!data.answer)return ["timeout","Timed out",red];
+    if(s.err)return s.original?["repeat","Repeated search",red]:["fail","Rejected action",warn];
+    if(s.type==="finish")return data.result?["check","Submitted",mint]:["clock","Awaiting score",warn];
+    if(s.type==="recall")return ["archive","Memory recall",lavender];
+    if(s.type==="get_document")return ["doc","Opened document",mint];
+    return ["find",s.type==="search"?"Search":s.type,blue];
+  }
+  function columns(){
+    const w=$("pc-steps").clientWidth;
+    const max=data?.limit||30;
+    $("pc-steps").style.setProperty("--columns",Math.min(max,w<430?10:w<670?15:30));
+  }
+  function transport(){
+    const steps=data.steps,s=currentStep(),i=steps.indexOf(s);
+    $("pc-place").value=s?"Step "+s.step+" of "+(data.limit||steps.length):"No saved steps";
+    $("pc-prev").disabled=i<=0;$("pc-next").disabled=i<0||i===steps.length-1;
+    $("pc-play").disabled=steps.length<2;
+    $("pc-follow").hidden=!source.live;
+    $("pc-follow").setAttribute("aria-pressed",String(view.follow));
+    const jump=$("pc-loop"),loop=data.loop;
+    jump.hidden=!loop;
+    if(loop)jump.replaceChildren(picture("repeat"),node("span",loop.count===1?"Repeated search":loop.count+" repeats in a row"),picture("right"));
+    const strip=$("pc-steps"),summary=$("pc-summary");
+    const id=document.activeElement?.dataset?.action;
+    strip.replaceChildren();summary.replaceChildren();
+    for(const step of steps){
+      const [symbol,name,key]=stepStyle(step);
+      const b=tint(tool("Step "+step.step+", "+name,symbol,()=>go(step.step)),key);
+      b.dataset.action=step.step;
+      b.setAttribute("aria-pressed",String(step.step===view.step));strip.append(b);
+      if(id===String(step.step))b.focus({preventScroll:true});
+    }
+    columns();
+    if(s){
+      const [,label,key]=stepStyle(s);
+      const desc=s.err||(s.type==="get_document"?"Document "+s.obs?.docid:
+        s.type==="recall"?count(s.hits.length,"history hit"):s.arg);
+      const text=node("span",cut(compact(desc),86),"pc-description");text.title=String(desc||"");
+      tint(summary,key).append(node("b",label),text);
+      if(view.panel!=="step")summary.append(textLink("Inspect step",()=>go(s.step),"right"));
+    }
+  }
+  function render(preserve=false) {
+    const query=compact(data.query);
+    const ask=query.split(/(?<=[.!?])\s+/).reverse().find(s=>s.endsWith("?"));
+    $("pc-title").textContent=cut(ask||query,96)||"Waiting for the question";
+    $("pc-full").textContent=data.query;
+    $("pc-status").style.color=data.result?.passed?mint:data.result?red:warn;
+    const status=data.result?(data.result.passed?"Correct":!data.answer&&data.result.steps>=data.limit?"Timed out":"Incorrect"):
+      source.blocked?"Blocked":source.live?"In progress":"Unscored";
+    $("pc-status").replaceChildren(picture(data.result?.passed?"check":"clock"),status);
+    const pending=turn?"Not recorded":"No prior memory";
+    const conditions=data.groups.reduce((n,g)=>n+Object.keys(g.conditions||{}).length,0);
+    const results=[data.ranked.length?count(data.ranked.length,"passage"):data.index?"No full scan":pending,
+      data.routes.length?"Unresolved":data.index?count(conditions,"condition"):pending,
+      data.index?(data.owners.size?count(data.owners.size,"owner"):data.shared.size?count(data.shared.size,"passage"):"0 matches"):pending,
+      data.tokens!=null?data.tokens+(data.pack?.token_limit?" / "+data.pack.token_limit.toLocaleString("en-US"):"")+" tokens":"Not recorded",
+      data.steps.length+(data.limit?" / "+data.limit:"")+" actions"];
+    byAttr("data-stage").forEach((b,i)=>{
+      const value=b.querySelector("b"),alert=i===1&&data.routes.length;
+      value.textContent=results[i];value.classList.toggle("pc-amber",!!alert);
+      if(alert)value.prepend(picture("alert",14));
+      b.setAttribute("aria-pressed",String(view.panel===b.dataset.stage||(view.panel==="step"&&i===4)));
+    });
+    byAttr("data-map").forEach(b=>{
+      b.hidden=b.dataset.map==="year"?!data.years.length:b.dataset.map==="changes"?!data.after:false;
+      b.setAttribute("aria-pressed",String(b.dataset.map===view.mode));
+    });
+    board.dataset.mode=view.mode;
+    inspect(preserve);transport();drawGraph();
+  }
+  wire();
+  return {refresh,clear};
+}
+const searchDebugger=typeof document==="undefined"?null:createSearchDebugger();
+
 function boot() {
   void sync();
   setInterval(sync, 1600);
@@ -3430,7 +5045,11 @@ if (typeof document !== "undefined") {
   };
   $("open-nav").onclick=()=>setDrawer(true);
   $("close-nav").onclick=$("scrim").onclick=()=>setDrawer(false);
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("scrim").hidden)setDrawer(false)});
+  document.addEventListener("keydown",event=>{
+    if(event.key!=="Escape")return;
+    if(!$("scrim").hidden)setDrawer(false);
+    else if(state.tab==="results")document.querySelector('.map-full [aria-label="Exit full screen"]')?.click();
+  });
   matchMedia("(max-width: 930px)").addEventListener("change",()=>setDrawer(false));
   setDrawer(false);
   $("choose-run").addEventListener("click", () => {

@@ -104,6 +104,11 @@ def label_denials(work, key, turn, after=0):
               and "HTTP 403 for /api/v1/chat/completions (content restriction)"
               in data.get("error", "")):
             seq = data["request"]
+            # A later question can be held in this very log. Its prompt is
+            # the already authenticated boundary, but its error follows it.
+            # Only distinct, subsequent requests are continuation refusals.
+            if after and seq == after:
+                continue
             if seq not in prompts or prompts[seq][0] != scope:
                 raise RuntimeError("Unverified refusal during attribution")
             _, messages = prompts.pop(seq)
@@ -248,7 +253,8 @@ class CachedWrite(OnlineMemory):
         self.index = CachedIndex()
 
 
-def recover_write(task, hold, seq, expected, trace, *, router=None, inspect_only=False):
+def recover_write(task, hold, seq, expected, trace, *, router=None, inspect_only=False,
+                  original_hold_seq=None):
     turn = hold["turn"]
     path = task / f"online-{turn + 1}"
     audit = path / "attribution-gap.json"
@@ -275,9 +281,16 @@ def recover_write(task, hold, seq, expected, trace, *, router=None, inspect_only
         raise ValueError("Not a pending evidence write")
     memory.index.inspect_only = inspect_only
     primary = hold == w.read_json(task.parent / "original-blocked.json")
+    # A stopped worker may finish its pending write under the original worker
+    # lock. Its refusal is in the SAME log, unlike an isolated continuation.
+    # Only later refusals belong to the continuation.
+    if original_hold_seq is not None:
+        if original_hold_seq <= seq or refusal(task.parent, hold["id"], turn) != (seq, expected):
+            raise ValueError("Unverified original provider refusal")
+        primary = True
     if router is not None:
         router.turn = turn
-    resumed = ContinuationLabels(task, hold, 0 if primary else seq, router)
+    resumed = ContinuationLabels(task, hold, original_hold_seq or (0 if primary else seq), router)
     memory.index.continuation = resumed
     memory.index.resume, _ = label_calls(task, resumed)
     memory.observe(memory.events[f"session-{turn + 1}"])
@@ -489,7 +502,12 @@ def finish_write(mon, cfg, row, task, trace, hold, seq, expected):
         marker.rename(mon.out / f"resolved-hold-{hold['turn']}.json")
 
 
-def recover(name, key, *, prepare_only=False, review=False):
+def search_runtime():
+    mod = w.load_source()
+    return mod, w.build_env(mod), w.Tokenizer.from_file(str(w.verify_tokenizer(w.ROOT)[0]))
+
+
+def recover(name, key, *, prepare_only=False, review=False, runtime=None):
     run = rm.validate_folder(w.ROOT / "runs", name)
     control = run.parent / ".concept-lab" / (name + ".json")
     work = w.STAGE / (name + f"-hold-{key}")
@@ -558,9 +576,7 @@ def recover(name, key, *, prepare_only=False, review=False):
             mon.phase = "Loading search environment"
             mon.active[key]["operation"] = "Restored indexed evidence"
             mon.publish()
-            mod = w.load_source()
-            env = w.build_env(mod)
-            tokenizer = w.Tokenizer.from_file(str(w.verify_tokenizer(w.ROOT)[0]))
+            mod, env, tokenizer = runtime if runtime is not None else search_runtime()
             mon.phase = "Evaluating"
             mon.last = time.monotonic()
             with reader:
@@ -579,6 +595,11 @@ def recover(name, key, *, prepare_only=False, review=False):
                     finish_write(mon, cfg, row, task, trace, hold, seq, expected)
         finally:
             mon.active.clear()
+            # finish_write temporarily hides a hold while doing the work.
+            # Restore it if recovery stopped before retiring its marker.
+            remaining = w.read_json(task / "blocked.json")
+            if remaining:
+                mon.blocked[key] = remaining
             mon.phase = (
                 "blocked"
                 if mon.blocked
@@ -593,11 +614,35 @@ def recover(name, key, *, prepare_only=False, review=False):
             print(mon.publish(), flush=True)
 
 
+def recover_batch(name, keys):
+    """Share the search corpus exactly as in the main pool, never task memory."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    run = rm.validate_folder(w.ROOT / "runs", name)
+    if not keys or len(set(keys)) != len(keys):
+        raise ValueError("Expected distinct held tasks")
+    for key in keys:
+        _, _, hold, _ = verified_config(run, key)
+        refusal(run, key, hold["turn"])
+    w.load_env(w.ROOT / ".env")
+    runtime = search_runtime()
+    with ThreadPoolExecutor(max_workers=w.read_json(run / "manifest.json")["workers"]) as pool:
+        futures = [pool.submit(recover, name, key, runtime=runtime) for key in keys]
+        for future in futures:
+            future.result()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run")
     parser.add_argument("task", type=int)
+    parser.add_argument("--also", type=int, nargs="+", help="Other verified label holds in this same run")
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--review", action="store_true", help="Resume a pending independent proposal")
     args = parser.parse_args()
-    recover(args.run, args.task, prepare_only=args.prepare_only, review=args.review)
+    if args.also:
+        if args.prepare_only or args.review:
+            parser.error("--also requires confirmed label holds")
+        recover_batch(args.run, [args.task, *args.also])
+    else:
+        recover(args.run, args.task, prepare_only=args.prepare_only, review=args.review)

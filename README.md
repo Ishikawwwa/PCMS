@@ -8,6 +8,8 @@ Open the [interactive PCMS implementation walkthrough](experiments/concept_subsp
 
 ## Progressive Web Search
 
+**Continuing on a new Windows laptop?** Follow the [Web Search handoff](experiments/concept_subspaces/docs/websearch.md#continue-on-a-new-windows-laptop). As of 28 December 2026 the lab has attempted IDs 0–67. The next untouched group is 68–89. The [offline audit](reports/websearch-diagnosis-20261228/README.md) covers the 44 scored tasks on the current system, with 21 correct finals. Its proposed changes have not been enabled in the runner.
+
 The 28 December 2026 snapshot includes the incremental concept index, evidence retrieval, independent opening search, candidate review, checkpoint recovery and the lab dashboard. The [Web Search guide](experiments/concept_subspaces/docs/websearch.md) covers setup and restoring the frozen configuration. In Overview, select a task to explore its questions, sources, concepts and searches.
 
 The [reference configuration](configs/websearch-reference.json) records the model settings and hashes of the 70 experiment sources. Run histories, API credentials, downloaded indexes and external model dependencies stay outside Git. A new checkout can reproduce the configuration. Resuming a particular task also requires its local run folder.

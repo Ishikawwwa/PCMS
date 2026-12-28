@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PCMS Memory Lab</title>
-  <link rel="stylesheet" href="/lab.css?v=17">
+  <link rel="stylesheet" href="/lab.css?v=19">
   <script defer src="/memory.js?v=17"></script>
-  <script defer src="/lab.js?v=53"></script>
+  <script defer src="/lab.js?v=58"></script>
 </head>
 <body>
   <a class="skip" href="#workspace">Skip to experiment</a>
@@ -20,6 +20,7 @@
     <nav class="tabs" aria-label="Run views">
       <button id="results-tab" class="tab selected" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m8 10V4m8 16v-7"/></svg>Overview</button>
       <button id="outcomes-tab" class="tab" aria-pressed="false" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 17l2.5 2.5L21 14"/></svg>Outcomes</button>
+      <button id="debug-tab" class="tab" aria-pressed="false" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0m-1 5 7 7M7 10l2-2 2 2"/></svg>Debugger</button>
       <button id="timeline-tab" class="tab" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Timeline</button>
       <button id="memory-tab" class="tab" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5z M3 12l9 4.5 9-4.5 M3 16l9 4.5 9-4.5"/></svg>Memory</button>
       <button id="files-tab" class="tab" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg>Artifacts</button>
@@ -68,6 +69,56 @@
       <div id="notice" role="status" hidden></div>
       <div id="loading" aria-label="Loading experiment" role="status"><div></div><div></div><div></div></div>
       <section id="outcomes" class="detail-scroll" aria-label="Outcome matrix" hidden></section>
+      <section id="debug" class="detail-scroll" aria-label="Web Search debugger" hidden>
+        <div class="pc-top">
+          <select id="pc-task" aria-label="Debug task"></select>
+          <select id="pc-question" aria-label="Debug question"></select>
+          <span id="pc-current" class="pc-current"></span>
+          <div class="pc-top-right"><button id="pc-outcome">View answer</button></div>
+        </div>
+        <div id="pc-loading" role="status"></div>
+        <div id="pc-replay" hidden>
+          <div class="pc-question">
+            <details id="pc-details"><summary><span id="pc-title"></span><span data-i="down"></span></summary><div id="pc-full"></div></details>
+            <div class="pc-timeout" id="pc-status"></div>
+          </div>
+          <nav class="pc-flow" aria-label="Inspect evidence flow">
+            <button data-stage="scores"><span>Jev ranking</span><b></b></button>
+            <button data-stage="route"><span>Routing</span><b></b></button>
+            <button data-stage="join"><span>Intersection</span><b></b></button>
+            <button data-stage="pack"><span>Initial prompt</span><b></b></button>
+            <button data-stage="actor"><span>Actor</span><b></b></button>
+          </nav>
+          <div class="pc-split">
+            <section class="pc-map" aria-label="Evidence graph">
+              <div class="pc-maphead">
+                <h2>Evidence graph</h2>
+                <div class="pc-toggle" role="group" aria-label="Graph view">
+                  <button data-map="year" hidden>Year check</button>
+                  <button data-map="all">All sources</button>
+                  <button data-map="changes" hidden>Changes</button>
+                </div>
+              </div>
+              <div class="pc-board" id="pc-board"></div>
+              <div class="pc-legend" id="pc-legend"></div>
+            </section>
+            <aside id="pc-inspect" aria-label="Evidence inspector" aria-live="polite"></aside>
+          </div>
+          <section class="pc-timeline" aria-label="Action replay">
+            <div class="pc-transport">
+              <h2>Action replay</h2>
+              <button class="pc-play" id="pc-play" aria-label="Play actions" data-i="play"></button>
+              <button id="pc-prev" aria-label="Previous action" data-i="left"></button>
+              <output id="pc-place"></output>
+              <button id="pc-next" aria-label="Next action" data-i="right"></button>
+              <button id="pc-follow" hidden>Follow latest</button>
+              <button id="pc-loop" class="pc-jump" hidden></button>
+            </div>
+            <div class="pc-steps" id="pc-steps" role="group" aria-label="Choose an action"></div>
+            <div class="pc-summary" id="pc-summary"></div>
+          </section>
+        </div>
+      </section>
       <section id="results" class="detail-scroll" aria-label="Run results" hidden></section>
       <section id="memory" class="detail-scroll" aria-label="Memory replay" hidden>
         <div class="memory-controls">

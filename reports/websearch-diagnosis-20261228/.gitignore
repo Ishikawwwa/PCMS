@@ -1,0 +1,4 @@
+# Per-case files include source text and released answers.
+*.json
+*.csv
+!distributions.json

@@ -1,5 +1,76 @@
 # Progressive Web Search
 
+## Continue on a new Windows laptop
+
+Use the `websearch` branch. This handoff is for the frozen agent as of 28 December 2026. All three evaluation batches finished. Their 44 finals scored 7/11, 6/11 and 8/22. Earlier pilots also touched some tasks outside those batches. IDs 0–67 have all been attempted. **The next untouched batch is 68–89** (22 tasks, 173 questions). Each task starts with empty memory. A fresh clone has no knowledge of attempts made since this handoff.
+
+### Prepare once
+
+Use Windows x64, Git, Python 3.12 and uv. Pick a short local path. In PowerShell, run the following lines in order. Stop if a command fails. The index and dataset total about 3.82 GB. Allow at least 8 GB for the assembled files and retained download blocks, plus space for the runtime and traces.
+
+```powershell
+git clone --branch websearch https://github.com/Ishikawwwa/PCMS.git
+Set-Location PCMS
+uv sync --frozen --python 3.12 --extra dev
+uv pip install --python .venv/Scripts/python.exe pydantic filelock packaging
+.venv/Scripts/python.exe -X utf8 scripts/prepare_tokenizer.py
+git -c core.autocrlf=false clone --no-checkout https://github.com/Komorebi660/MAGE.git external/MAGE
+git -C external/MAGE -c core.autocrlf=false checkout --detach ace693139dc43e8bdb3076da4127483b41a5060f
+uv pip install --python .venv/Scripts/python.exe --no-deps --target tmp/websearch/packages jdk4py==21.0.8.2 pyserini==1.2.0 pyjnius==1.9.0 faiss-cpu==1.16.1
+.venv/Scripts/python.exe -X utf8 -m experiments.concept_subspaces.prepare_websearch
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Set `POLZA_API_KEY` privately in the local `.env`. Keep it out of Git. The Search runner does not need the Travel data or WebShopping catalog. If the download is interrupted, rerun `prepare_websearch` to continue.
+
+### Verify without model calls
+
+From the clone root, run the [70-source check](#restore-the-28-december-2026-configuration) below. Then load the verified search indexes and check the tokenizer. This step uses local memory and disk only.
+
+```powershell
+.venv/Scripts/python.exe -X utf8 -c "from experiments.concept_subspaces import run_websearch as w; from experiments.concept_subspaces.websearch_env import build_env, load_source; w.verify_tokenizer(w.ROOT); rows=w.cohort(w.dataset(),list(range(68,90))); env=build_env(load_source()); print(len(rows),'tasks,',sum(len(r['questions']) for r in rows),'questions,',env._faiss_index.ntotal,'documents')"
+```
+
+Expect 22 tasks, 173 questions and 100195 documents. The saved reference below supplies configuration only. Skip the copy if a genuine reference run already exists.
+
+```powershell
+$reference = 'concept-subspaces-lab-websearch-20261227-145812-unseen-02'
+if (!(Test-Path "runs/$reference")) {
+    New-Item -ItemType Directory -Path "runs/$reference" -Force | Out-Null
+    Copy-Item configs/websearch-reference.json "runs/$reference/manifest.json"
+}
+```
+
+### Start or resume the next paid batch
+
+Run this only when ready to incur Polza charges. Use one machine at a time. If the service exits, repeat the same block from the repository root with the same run directory, reference and task IDs. Keep all existing checkpoints in place. If the service is still running, use **Resume** in the dashboard.
+
+```powershell
+$reference = 'concept-subspaces-lab-websearch-20261227-145812-unseen-02'
+$ids = 68..89
+.venv/Scripts/python.exe -X utf8 -u -m experiments.concept_subspaces.lab_server --port 8807 --websearch concept-subspaces-lab-websearch-unseen-04 --batch-from $reference --task-ids @ids
+```
+
+Open [the lab](http://127.0.0.1:8807/?run=concept-subspaces-lab-websearch-unseen-04). The frozen configuration uses four workers, 30 actions per question and a target of 14 correct finals. The [offline hypotheses](../../../reports/websearch-diagnosis-20261228/README.md) have no effect on the agent.
+
+### Prior graphs and results
+
+Old graphs are optional for the next batch. To view them, privately copy the following complete folders under `runs/` before creating the reference folder above. Keep their names unchanged. They contain model outputs and source text. Do not copy a live worker or publish these directories.
+
+- `concept-subspaces-lab-websearch-20261227-084407-eligible-rival`
+- `concept-subspaces-lab-websearch-20261227-145812-unseen-02`
+- `concept-subspaces-lab-websearch-20261228-064035-unseen-03`
+
+To inspect history without starting a worker, use `.venv/Scripts/python.exe -X utf8 -m experiments.concept_subspaces.lab_server --port 8807`.
+
+## Inspect a task’s memory
+
+In **Debugger**, choose a task and question, then step through actions. Select a passage to inspect its evidence and jump to **Subspaces**. The debugger distinguishes evidence available in the index from passages shown to the actor. To compare the replay to the saved events offline, install Node.js and run `.venv/Scripts/python.exe -B scripts/check_websearch_debug.py runs/<run-folder>`.
+
+In Overview, select an active or completed task from an incremental Web Search run. Use **Subspaces** to browse the full saved index or select an earlier question checkpoint. Drag the map to pan. Use the zoom buttons or Ctrl with the mouse wheel. Click a concept, passage or journal record to follow its links. The directory searches names and aliases and can also list passages, records, decisions, notes and search hits. The journal can be ahead of the passage index during a write. The latest view labels this explicitly.
+
+To check the dashboard projection against the Python index, run `python -B scripts/check_websearch_graph.py runs/<run-folder>` from the project root with Node.js available. This offline check verifies the checkpoint chain and compares the indexed concepts, passages, owners and aliases. The journal can contain additional concepts with no indexed passages.
+
 ## Restore the 28 December 2026 configuration
 
 Start with the Python environment, tokenizer, MAGE checkout and local Polza credentials in the [lab setup](../../../reports/concept_subspaces/lab_console.md). The search-only path does not need Travel data. Complete [environment preparation](#reproduce-the-environment) below. Preserve the upstream Search environment bytes at MAGE commit `ace693139dc43e8bdb3076da4127483b41a5060f`. The loader checks that file and the index hashes.
@@ -7,19 +78,10 @@ Start with the Python environment, tokenizer, MAGE checkout and local Polza cred
 The [configuration](../../../configs/websearch-reference.json) is from the completed 27 December batch on tasks 35–45. It preserves model and algorithm settings and the 70 source digests. The task-specific recovery log is omitted. To check a new checkout from the repository root without calling a model, run
 
 ```powershell
-python -c "import hashlib, json, pathlib; p=pathlib.Path; ref=json.loads(p('configs/websearch-reference.json').read_text(encoding='utf-8')); sources=ref['source_sha256']; bad=[n for n,h in sources.items() if hashlib.sha256((p('experiments/concept_subspaces')/n).read_bytes()).hexdigest()!=h]; print(len(sources), 'sources checked. Mismatches', bad); raise SystemExit(bool(bad))"
+.venv/Scripts/python.exe -X utf8 -c "import hashlib, json, pathlib; p=pathlib.Path; ref=json.loads(p('configs/websearch-reference.json').read_text(encoding='utf-8')); sources=ref['source_sha256']; bad=[n for n,h in sources.items() if hashlib.sha256((p('experiments/concept_subspaces')/n).read_bytes()).hexdigest()!=h]; print(len(sources), 'sources checked. Mismatches', bad); raise SystemExit(bool(bad))"
 ```
 
-In an empty lab, the following PowerShell commands make the saved configuration available to `--batch-from`. This restores the settings only. Keep the original run folders separately to resume work or replay the graph. The last command starts a **paid** run from empty memory on tasks 46–67. Use it only to reproduce this batch on a fresh machine.
-
-```powershell
-$reference = 'concept-subspaces-lab-websearch-20261227-145812-unseen-02'
-if (Test-Path "runs/$reference") { throw 'The reference folder already exists.' }
-New-Item -ItemType Directory -Path "runs/$reference" -Force | Out-Null
-Copy-Item configs/websearch-reference.json "runs/$reference/manifest.json"
-$ids = 46..67
-.venv/Scripts/python.exe -m experiments.concept_subspaces.lab_server --port 8807 --websearch concept-subspaces-lab-websearch-restored --batch-from $reference --task-ids @ids
-```
+The [next batch instructions](#start-or-resume-the-next-paid-batch) use that reference. Tasks 46–67 were already completed on 28 December.
 
 The actor uses an independent first search, checks the first eligible alternative during review and has 30 actions per question. Four workers share the queue. Each task has its own persistent index with a 1,024-token read budget. The driver checks for prior attempts on disk. A clean checkout cannot detect attempts on another machine. The 22-task target is 14 correct finals. The 7/11 target and retention checks in earlier development reports describe separate trials.
 
@@ -128,9 +190,7 @@ preflight runs before any task is released.
 
 ## Run and recover
 
-Use the dashboard controls while the process is alive. If the service has
-exited, this command restarts the same unfinished run and incurs real API
-charges. Only use a fresh run ID for a separate experiment.
+Use the dashboard controls while the process is alive. For the frozen Web Search batch use the [full batch command](#start-or-resume-the-next-paid-batch). The following example only applies to the original 20 December menu run. It incurs real API charges.
 
 ```powershell
 .venv/Scripts/python.exe -X utf8 -u -m experiments.concept_subspaces.lab_server --port 8766 --websearch concept-subspaces-lab-websearch-20261220-1627-menu

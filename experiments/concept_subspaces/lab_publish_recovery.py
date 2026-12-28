@@ -51,6 +51,20 @@ def verified(mod, row, folder):
     return results
 
 
+def visible_hold(task, row, progress, original, scored):
+    """Keep the original merge identity separate from the current interruption."""
+    if progress["blocked"]:
+        return progress["blocked"][0]
+    if progress["phase"] != "interrupted":
+        return None
+    marker = w.read_json(task / "blocked.json")
+    if marker:
+        if marker != w.blocked_search(task, row, scored, chat=marker.get("endpoint") == "chat"):
+            raise ValueError("Interrupted checkpoint changed")
+        return marker
+    return original if scored == original["turn"] else None
+
+
 def packet(run, work, row, mod):
     key = row["id"]
     original = run / f"task-{key}"
@@ -88,8 +102,7 @@ def packet(run, work, row, mod):
         "phase": progress["phase"],
         "indexPending": False,
         "worker": next(iter(progress["workers"]), None),
-        "blocked": next(iter(progress["blocked"]),
-                        hold if progress["phase"] == "interrupted" else None),
+        "blocked": visible_hold(task, row, progress, hold, len(results)),
         "requests": requests,
         "results": results,
         "unlabeled": sorted({k for ids in absent.values() for k in ids}),
