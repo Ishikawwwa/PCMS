@@ -7,14 +7,16 @@ from .lab_trace import LabTrace
 from .live_memory import Evidence
 
 
-def test_failed_repair_preserves_original_request_and_allows_next_write(tmp_path):
+@pytest.mark.parametrize("invalid", [{"span": 999}, {"span": 0, "concepts": ["Marge"],
+                          "subject": "Marge", "table": "Room", "row": {"field": "selection"}}])
+def test_failed_repair_preserves_original_request_and_allows_next_write(tmp_path, invalid):
     calls = []
 
     def complete(operation, system, data, schema):
         calls.append(operation)
         if data["source_kind"] == "user":
             assert data["evidence_subject"] == "Marge"
-            return {"records": [{"span": 999}]}
+            return {"records": [invalid]}
         return {"records": [{"span": 0, "concepts": ["Marge Hotel", "Hazel Hotel"], "subject": "Hazel",
                              "table": "Accommodation", "row": "selection", "status": "confirmed"}]}
 

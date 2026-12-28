@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCMS · Per-concept memory subspaces</title>
+<style>
+:root{--ink:#111;--dim:#575b5f;--line:#d8dce0;--accent:#d63817;--vivid:#ed411d;color:var(--ink);font:16px/1.45 Arial,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{margin:0;background:#fff}button,a,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}button:hover,a:hover,button[aria-current=true]{color:var(--accent)}
+button:disabled{color:#c1c6c9;cursor:default}
+#app{display:flex;flex-direction:column;justify-content:space-between;align-items:center;min-height:100svh}
+header,footer{width:min(92%,1450px);display:flex;align-items:center;justify-content:space-between;gap:20px;font-size:15px;flex-shrink:0}
+header{height:74px;border-bottom:1px solid var(--line)}.identity{display:flex;align-items:center;font-size:23px;letter-spacing:-1.1px;font-weight:700;gap:9px}
+nav,.commands,.steps,.hint,.change,.sources{display:flex;align-items:center;gap:12px}
+nav{gap:clamp(16px,3vw,54px);color:var(--dim)}.commands{gap:21px;color:var(--dim)}nav button{padding:10px 0;font-weight:500;letter-spacing:-.3px}.commands button,.steps button{display:inline-flex;align-items:center;gap:6px;min-height:38px}
+footer{height:78px;border-top:1px solid var(--line);font-size:14px;color:var(--dim)}
+.steps{gap:22px;color:var(--ink)}.steps span{font-size:14px;min-width:44px;text-align:center}.hint{gap:9px}
+#stage{width:min(100%,calc((100svh - 156px)*1.5),1460px);margin:auto}#stage>svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:Arial,"Segoe UI",sans-serif;letter-spacing:-.22px;font-variant-numeric:tabular-nums}
+svg text.code{font:13px Consolas,monospace;letter-spacing:0}
+svg .tap{cursor:pointer;outline:none}
+svg .tap:focus-visible>rect.hit{stroke:var(--accent);stroke-width:1.5}
+svg .tap:focus-visible>circle.hit{stroke:var(--accent);stroke-width:1.5}
+svg .tap:hover .hover{fill:var(--accent)}
+svg .tap:hover .marker{stroke:var(--accent);stroke-width:2}
+svg .hit{fill:transparent}svg .quiet{fill:var(--dim)}
+.tap:hover .marker{fill:var(--accent)}
+@media(prefers-reduced-motion:no-preference){#app .projection{animation:trace 1.75s linear infinite}@keyframes trace{to{stroke-dashoffset:-16}}}
+.still .projection{animation:none!important}
+.stagein{animation:appear .38s ease-out both}
+@keyframes appear{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+dialog{background:white;border:1px solid var(--line);color:#111;padding:32px;width:min(92vw,655px);max-height:86svh}
+dialog::backdrop{background:rgb(10 13 16/.23)}dialog h2{margin:0 40px 22px 0;font-size:30px;letter-spacing:-1.2px;line-height:1.12}
+dialog p,dialog li{font-size:16px;line-height:1.55}dialog p{margin:12px 0}
+dialog li+li{margin-top:7px}dialog li::marker{color:var(--accent)}
+dialog details{border-top:1px solid var(--line);margin-top:24px;padding-top:16px}
+summary{cursor:pointer}dialog pre,dialog code{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 Consolas,monospace;color:var(--dim)}
+#close{position:absolute;right:24px;top:24px;font-size:30px;line-height:1}
+#budget{display:flex;align-items:center;gap:10px}#budget select{font:inherit;color:var(--ink);background:white;border:none;cursor:pointer;padding:7px 4px}#budget[hidden]{display:none}
+#print{display:none}#swap{display:flex;align-items:center;gap:16px}
+.still #app{min-height:0}.still header,.still footer{display:none}.still #stage{width:960px;margin:0}.still #stage>svg{width:960px;height:640px;overflow:hidden}
+.still .stagein{animation:none}
+.mobile{display:none}
+@media (max-aspect-ratio: 1/1),(max-width:760px){
+body:not(.still) #stage{width:min(100%,830px)}header{height:auto;flex-wrap:wrap;padding:16px 0 7px;gap:4px}nav{width:100%;order:3;justify-content:space-between;gap:6px}
+footer{height:auto;flex-wrap:wrap;padding:10px 0 18px;gap:5px}.hint{font-size:13px}#swap{gap:8px;flex-wrap:wrap}.steps{gap:15px}
+}
+@media (max-width:620px){.desktop{display:none}.mobile{display:inline}#app{min-height:0}footer{justify-content:space-between}.hint{width:100%;order:2}.commands{gap:10px}#swap{display:contents}#stage{margin:5px 0}.steps{margin-left:auto}dialog{padding:24px}.identity{font-size:21px}}
+@media(prefers-reduced-motion:reduce){.stagein{animation:none}}
+@media print{ @page{size:A4 landscape;margin:10mm}#app,dialog{display:none}#print{display:block}#print section{break-after:page;text-align:center}#print section:last-child{break-after:auto}#print img{height:170mm;width:auto;max-width:100%}#print p{font-size:10pt;color:var(--dim);margin:2mm auto} }
+</style></head>
+<body>
+<main id="app">
+<header>
+<button class="identity" aria-label="PCMS home" onclick="go(0)"><svg width="35" height="37" viewBox="0 0 36 38" aria-hidden="true"><g fill="none" stroke="#111" stroke-width="1.7" transform="rotate(-13 18 19)"><ellipse cx="18" cy="11" rx="15.3" ry="6"/><path d="M3 19a15 6 0 1 0 30 0M3 27a15 6 0 1 0 30 0"/></g><path d="M18 11V27" stroke="#e34320" stroke-width="1.4"/><circle cx="18" cy="11" r="3.1" fill="#e34320"/></svg>PCMS</button>
+<nav aria-label="Memory stages"><button>Index</button><button>Retrieve</button><button>Pack</button><button>Apply</button></nav>
+<div class="commands"><button onclick="notes()">Trace notes</button>
+<button onclick="save()" title="Download the current diagram as SVG" aria-label="Download diagram"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg></button></div>
+</header>
+<div id="stage" aria-live="polite"></div>
+<footer><div id="swap"><div class="hint" id="hint"></div><label id="budget" hidden>Token limit <select aria-label="Token limit"></select></label></div>
+<div class="steps"><button aria-label="Previous stage" onclick="go(page-1)"><svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M24 11H2m9-9-9 9 9 9"/></svg></button><span id="position"></span><button aria-label="Next stage" onclick="go(page+1)"><svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 11h22M15 2l9 9-9 9"/></svg></button></div></footer>
+</main>
+<dialog id="notes"><button id="close" aria-label="Close" onclick="modal.close()">×</button><div id="copy"></div></dialog>
+<div id="print"></div>
+<noscript><style>#app{display:none}#print{display:block}#print img{width:100%}</style></noscript>
+<script>
+const cfg={"titles":["One record belongs to three concepts","Jev keeps the strongest match","Seven records reach the actor","Charlotte chooses a room"],"slugs":["01_subspaces","02_relevance","03_context","04_decision"],"sources":["Group 28 · pcms_memory.jsonl · First 12 evidence events, before Charlotte’s turn. Surfaces are schematic. Each dot represents one observed membership.","Group 28 · timeline.jsonl · Initial whole-request Jev responses and Selected concept evidence. Only links above 0.50 are drawn.","Group 28 · memory_reads.jsonl · Turn 6, indexed from zero. Token counts use the archived Qwen tokenizer and the final packed prompt.","Group 28 · pcms_memory.jsonl and result.json · Brooke’s day 1 and Charlotte’s day 3 lodging selections. The example shows a successful match, without attributing it to a single constraint."],"data":{"nodes":{"Brooke":["traveler-3:0","traveler-3:1","traveler-3:2","traveler-3:3","traveler-3:4","traveler-3:5","traveler-3:6","traveler-3:7","traveler-3:8","traveler-3:9","traveler-3:10","tool-output-3:0","tool-output-3:1","tool-output-3:2","tool-output-3:3","tool-output-3:4","tool-output-3:5","tool-output-3:6","traveler-4:1","traveler-5:1"],"First-day accommodation":["traveler-0:2","traveler-0:3","traveler-0:4","tool-output-0:0","traveler-1:3","tool-output-1:1","traveler-2:2","tool-output-2:0","traveler-3:2","traveler-3:3","traveler-3:4","tool-output-3:2","traveler-4:2","traveler-4:3","tool-output-4:0"],"Michael":["traveler-1:0","traveler-1:1","traveler-1:2","traveler-1:3","traveler-1:4","traveler-1:5","traveler-1:6","traveler-1:7","traveler-1:8","traveler-1:9","traveler-1:10","traveler-1:11","tool-output-1:0","tool-output-1:1","tool-output-1:2","tool-output-1:3","tool-output-1:4","tool-output-1:5","tool-output-1:6","traveler-2:1","traveler-2:8","traveler-2:9","traveler-2:12","traveler-2:13","traveler-2:14","traveler-3:1","traveler-3:2","traveler-3:3","traveler-3:4","traveler-3:5","traveler-4:1","traveler-4:7","traveler-4:8","traveler-4:9","traveler-5:1"]},"records":{"traveler-0:2":{"text":"For first-day accommodation, I'm looking for an entire home or apartment that doesn't allow extra visitors and has a rating between 3.8 and 4.2.","subject":"Sebastian","table":"First-day accommodation","concepts":["Sebastian","First-day accommodation"],"status":"proposed","family":"property type","raw":"For first-day accommodation, I'm looking for an entire home or apartment that doesn't allow extra visitors and has a rating between 3.8 and 4.2."},"traveler-0:3":{"text":"For first-day accommodation, I'm looking for an entire home or apartment that doesn't allow extra visitors and has a rating between 3.8 and 4.2.","subject":"Sebastian","table":"First-day accommodation","concepts":["Sebastian","First-day accommodation"],"status":"proposed","family":"extra visitors","raw":"For first-day accommodation, I'm looking for an entire home or apartment that doesn't allow extra visitors and has a rating between 3.8 and 4.2."},"traveler-0:4":{"text":"For first-day accommodation, I'm looking for an entire home or apartment that doesn't allow extra visitors and has a rating between 3.8 and 4.2.","subject":"Sebastian","table":"First-day accommodation","concepts":["Sebastian","First-day accommodation"],"status":"proposed","family":"rating","raw":"For first-day accommodation, I'm looking for an entire home or apartment that doesn't allow extra visitors and has a rating between 3.8 and 4.2."},"tool-output-0:0":{"text":"Organic Oasis Duplex (EMF-free), San Diego","subject":"Sebastian","table":"First-day accommodation","concepts":["Sebastian","First-day accommodation"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Sebastian\",\"tool\":\"SelectHotel\",\"output\":\"{\\\"day\\\": 1, \\\"slot_type\\\": \\\"accommodation\\\", \\\"selected_value\\\": \\\"Organic Oasis Duplex (EMF-free), San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"hotel:28:organic_oasis_duplex_emf_free\\\", \\\"name\\\": \\\"Organic Oasis Duplex (EMF-free)\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 1186.0, \\\"rating\\\": 4.0, \\\"room_type\\\": \\\"Entire home/apt\\\", \\\"rules\\\": [\\\"No visitors\\\", \\\"No smoking\\\"], \\\"max_occupancy\\\": 4}}\"}"},"traveler-1:0":{"text":"I am Michael.","subject":null,"table":null,"concepts":["Michael"],"status":"confirmed","family":null,"raw":"I am Michael."},"traveler-1:1":{"text":"I'm joining Victor and Sebastian for this trip.","subject":null,"table":null,"concepts":["Michael","Victor","Sebastian"],"status":"confirmed","family":null,"raw":"I'm joining Victor and Sebastian for this trip."},"traveler-1:2":{"text":"For dinner on the first day, I want a place that costs at least $5 more than Sebastian's dinner on day 5, serves Tea cuisine, and has a rating within 0.5.","subject":"Michael","table":"First-day dinner","concepts":["Michael","First-day dinner","Sebastian","Fifth-day dinner"],"status":"proposed","family":null,"raw":"For dinner on the first day, I want a place that costs at least $5 more than Sebastian's dinner on day 5, serves Tea cuisine, and has a rating within 0.5."},"traveler-1:3":{"text":"For accommodation on the first day, I'm looking for a place rated higher than Sebastian's accommodation on day 3, with the same room type and the same no-children under 10 rule.","subject":"Michael","table":"First-day accommodation","concepts":["Michael","First-day accommodation","Sebastian","Third-day accommodation"],"status":"proposed","family":null,"raw":"For accommodation on the first day, I'm looking for a place rated higher than Sebastian's accommodation on day 3, with the same room type and the same no-children under 10 rule."},"traveler-1:4":{"text":"For breakfast on the second day, I want somewhere that also serves Bakery cuisine, costs at least $20 more than Sebastian's breakfast on day 6, and has a rating within 0.5.","subject":"Michael","table":"Second-day breakfast","concepts":["Michael","Second-day breakfast","Sebastian","Sixth-day breakfast"],"status":"proposed","family":null,"raw":"For breakfast on the second day, I want somewhere that also serves Bakery cuisine, costs at least $20 more than Sebastian's breakfast on day 6, and has a rating within 0.5."},"traveler-1:5":{"text":"On the second day, for lunch, I'm looking for a restaurant that serves Pizza cuisine, costs at least 20% less than Sebastian's lunch on the second day, and has a rating within 1.0.","subject":"Michael","table":"Second-day lunch","concepts":["Michael","Second-day lunch","Sebastian"],"status":"proposed","family":null,"raw":"On the second day, for lunch, I'm looking for a restaurant that serves Pizza cuisine, costs at least 20% less than Sebastian's lunch on the second day, and has a rating within 1.0."},"traveler-1:6":{"text":"For breakfast on day 4, I'd like to join Sebastian.","subject":"Michael","table":"Fourth-day breakfast","concepts":["Michael","Fourth-day breakfast","Sebastian"],"status":"proposed","family":null,"raw":"For breakfast on day 4, I'd like to join Sebastian."},"traveler-1:7":{"text":"For lunch on day 4, I want a place rated lower than Sebastian's dinner on day 4, priced within $10 of it, and serving Seafood cuisine.","subject":"Michael","table":"Fourth-day lunch","concepts":["Michael","Fourth-day lunch","Fourth-day dinner","Sebastian"],"status":"proposed","family":null,"raw":"For lunch on day 4, I want a place rated lower than Sebastian's dinner on day 4, priced within $10 of it, and serving Seafood cuisine."},"traveler-1:8":{"text":"For breakfast on day 5, I want somewhere costing around $47.0–$57.0 per person that serves Bakery, Indian, and American food.","subject":"Michael","table":"Fifth-day breakfast","concepts":["Michael","Fifth-day breakfast"],"status":"proposed","family":null,"raw":"For breakfast on day 5, I want somewhere costing around $47.0–$57.0 per person that serves Bakery, Indian, and American food."},"traveler-1:9":{"text":"For accommodation on day 5, I'd like to stay with Sebastian.","subject":"Michael","table":"Fifth-day accommodation","concepts":["Michael","Fifth-day accommodation","Sebastian"],"status":"proposed","family":null,"raw":"For accommodation on day 5, I'd like to stay with Sebastian."},"traveler-1:10":{"text":"On day 6, for breakfast, I'm looking for a restaurant costing around $21.1–$48.9 per person that serves American, Desserts, and BBQ food.","subject":"Michael","table":"Sixth-day breakfast","concepts":["Michael","Sixth-day breakfast"],"status":"proposed","family":null,"raw":"On day 6, for breakfast, I'm looking for a restaurant costing around $21.1–$48.9 per person that serves American, Desserts, and BBQ food."},"traveler-1:11":{"text":"For accommodation on day 6, I want a place rated higher than Sebastian's accommodation on day 2, costs at least 20% less, and has the same no-visitors rule.","subject":"Michael","table":"Sixth-day accommodation","concepts":["Michael","Sixth-day accommodation","Second-day accommodation","Sebastian"],"status":"proposed","family":null,"raw":"For accommodation on day 6, I want a place rated higher than Sebastian's accommodation on day 2, costs at least 20% less, and has the same no-visitors rule."},"tool-output-1:0":{"text":"The Chic, San Francisco","subject":"Michael","table":"Fourth-day breakfast","concepts":["Michael","Fourth-day breakfast"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Michael\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 4, \\\"slot_type\\\": \\\"breakfast\\\", \\\"selected_value\\\": \\\"The Chic, San Francisco\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:1619\\\", \\\"name\\\": \\\"The Chic\\\", \\\"city\\\": \\\"San Francisco\\\", \\\"price\\\": 92, \\\"rating\\\": 3.0, \\\"cuisines\\\": [\\\"Chinese\\\", \\\"Bakery\\\", \\\"Indian\\\", \\\"Cafe\\\"]}}\"}"},"tool-output-1:1":{"text":"Conveniently located 2 BR Time Square Apartment, San Diego","subject":"Michael","table":"First-day accommodation","concepts":["Michael","First-day accommodation"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Michael\",\"tool\":\"SelectHotel\",\"output\":\"{\\\"day\\\": 1, \\\"slot_type\\\": \\\"accommodation\\\", \\\"selected_value\\\": \\\"Conveniently located 2 BR Time Square Apartment, San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"hotel:28:conveniently_located_2_br_time_square_apartment\\\", \\\"name\\\": \\\"Conveniently located 2 BR Time Square Apartment\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 502.0, \\\"rating\\\": 5.0, \\\"room_type\\\": \\\"Entire home/apt\\\", \\\"rules\\\": [\\\"No parties\\\", \\\"No smoking\\\", \\\"No children under 10\\\"], \\\"max_occupancy\\\": 4}}\"}"},"tool-output-1:2":{"text":"Uncle Da Dhabha, San Francisco","subject":"Michael","table":"Fourth-day lunch","concepts":["Michael","Fourth-day lunch"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Michael\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 4, \\\"slot_type\\\": \\\"lunch\\\", \\\"selected_value\\\": \\\"Uncle Da Dhabha, San Francisco\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:4133\\\", \\\"name\\\": \\\"Uncle Da Dhabha\\\", \\\"city\\\": \\\"San Francisco\\\", \\\"price\\\": 60, \\\"rating\\\": 3.0, \\\"cuisines\\\": [\\\"Seafood\\\", \\\"Bakery\\\", \\\"Fast Food\\\"]}}\"}"},"tool-output-1:3":{"text":"The Lost Mughal, San Diego","subject":"Michael","table":"First-day dinner","concepts":["Michael","First-day dinner"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Michael\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 1, \\\"slot_type\\\": \\\"dinner\\\", \\\"selected_value\\\": \\\"The Lost Mughal, San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:1458\\\", \\\"name\\\": \\\"The Lost Mughal\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 74, \\\"rating\\\": 3.8, \\\"cuisines\\\": [\\\"Tea\\\", \\\"Cafe\\\", \\\"Italian\\\"]}}\"}"},"tool-output-1:4":{"text":"Baskin Robbins, San Diego","subject":"Michael","table":"Second-day breakfast","concepts":["Michael","Second-day breakfast"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Michael\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 2, \\\"slot_type\\\": \\\"breakfast\\\", \\\"selected_value\\\": \\\"Baskin Robbins, San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:6137\\\", \\\"name\\\": \\\"Baskin Robbins\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 48, \\\"rating\\\": 3.5, \\\"cuisines\\\": [\\\"Italian\\\", \\\"Bakery\\\", \\\"BBQ\\\", \\\"Fast Food\\\", \\\"Cafe\\\"]}}\"}"},"tool-output-1:5":{"text":"Burger King, San Diego","subject":"Michael","table":"Second-day lunch","concepts":["Michael","Second-day lunch"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Michael\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 2, \\\"slot_type\\\": \\\"lunch\\\", \\\"selected_value\\\": \\\"Burger King, San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:3018\\\", \\\"name\\\": \\\"Burger King\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 20, \\\"rating\\\": 3.8, \\\"cuisines\\\": [\\\"Pizza\\\", \\\"Italian\\\", \\\"French\\\", \\\"Fast Food\\\", \\\"Seafood\\\"]}}\"}"},"tool-output-1:6":{"text":"Derawal Soda Fountain, San Francisco","subject":"Michael","table":"Fifth-day breakfast","concepts":["Michael","Fifth-day breakfast"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Michael\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 5, \\\"slot_type\\\": \\\"breakfast\\\", \\\"selected_value\\\": \\\"Derawal Soda Fountain, San Francisco\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:3321\\\", \\\"name\\\": \\\"Derawal Soda Fountain\\\", \\\"city\\\": \\\"San Francisco\\\", \\\"price\\\": 52, \\\"rating\\\": 0.0, \\\"cuisines\\\": [\\\"Tea\\\", \\\"Bakery\\\", \\\"Indian\\\", \\\"American\\\"]}}\"}"},"traveler-2:1":{"text":"I'm joining Victor, Sebastian, and Michael for this trip.","subject":null,"table":null,"concepts":["Wendy","Victor","Sebastian","Michael"],"status":"confirmed","family":null,"raw":"I'm joining Victor, Sebastian, and Michael for this trip."},"traveler-2:2":{"text":"For my first-day accommodation, I'd like to stay with Sebastian.","subject":"Wendy","table":"First-day accommodation","concepts":["Wendy","Sebastian","First-day accommodation"],"status":"proposed","family":null,"raw":"For my first-day accommodation, I'd like to stay with Sebastian."},"traveler-2:8":{"text":"For dinner on day 4, I'd like a place that offers only the cuisines Michael had for lunch that day and is rated at least as high.","subject":"Wendy","table":"Fourth-day dinner","concepts":["Wendy","Fourth-day dinner","Fourth-day lunch","Michael"],"status":"confirmed","family":"cuisine","raw":"For dinner on day 4, I'd like a place that offers only the cuisines Michael had for lunch that day and is rated at least as high."},"traveler-2:9":{"text":"For dinner on day 4, I'd like a place that offers only the cuisines Michael had for lunch that day and is rated at least as high.","subject":"Wendy","table":"Fourth-day dinner","concepts":["Wendy","Fourth-day dinner","Fourth-day lunch","Michael"],"status":"confirmed","family":"rating","raw":"For dinner on day 4, I'd like a place that offers only the cuisines Michael had for lunch that day and is rated at least as high."},"traveler-2:12":{"text":"For lunch on day 6, I'd like to join Michael.","subject":"Wendy","table":"Sixth-day lunch","concepts":["Wendy","Sixth-day lunch","Michael"],"status":"confirmed","family":null,"raw":"For lunch on day 6, I'd like to join Michael."},"traveler-2:13":{"text":"For my accommodation on day 6, I want a place that costs at least 10% less than Michael's day 4 accommodation and is rated lower.","subject":"Wendy","table":"Sixth-day accommodation","concepts":["Wendy","Sixth-day accommodation","Fourth-day accommodation","Michael"],"status":"confirmed","family":"price","raw":"For my accommodation on day 6, I want a place that costs at least 10% less than Michael's day 4 accommodation and is rated lower."},"traveler-2:14":{"text":"For my accommodation on day 6, I want a place that costs at least 10% less than Michael's day 4 accommodation and is rated lower.","subject":"Wendy","table":"Sixth-day accommodation","concepts":["Wendy","Sixth-day accommodation","Fourth-day accommodation","Michael"],"status":"confirmed","family":"rating","raw":"For my accommodation on day 6, I want a place that costs at least 10% less than Michael's day 4 accommodation and is rated lower."},"tool-output-2:0":{"text":"Organic Oasis Duplex (EMF-free), San Diego","subject":"Wendy","table":"First-day accommodation","concepts":["Wendy","First-day accommodation"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Wendy\",\"tool\":\"SelectHotel\",\"output\":\"{\\\"day\\\": 1, \\\"slot_type\\\": \\\"accommodation\\\", \\\"selected_value\\\": \\\"Organic Oasis Duplex (EMF-free), San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"hotel:28:organic_oasis_duplex_emf_free\\\", \\\"name\\\": \\\"Organic Oasis Duplex (EMF-free)\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 1186.0, \\\"rating\\\": 4.0, \\\"room_type\\\": \\\"Entire home/apt\\\", \\\"rules\\\": [\\\"No visitors\\\", \\\"No smoking\\\"], \\\"max_occupancy\\\": 4}}\"}"},"traveler-3:0":{"text":"I am Brooke.","subject":null,"table":null,"concepts":["Brooke"],"status":"confirmed","family":null,"raw":"I am Brooke."},"traveler-3:1":{"text":"I'm traveling with Victor, Sebastian, Michael, and Wendy.","subject":null,"table":null,"concepts":["Brooke","Victor","Sebastian","Michael","Wendy"],"status":"confirmed","family":null,"raw":"I'm traveling with Victor, Sebastian, Michael, and Wendy."},"traveler-3:2":{"text":"For my first-day accommodation, I want a place that costs at least 50% more than Michael's, is rated lower, and offers a different room type.","subject":"Brooke","table":"First-day accommodation","concepts":["Brooke","First-day accommodation","Michael"],"status":"confirmed","family":"price","raw":"For my first-day accommodation, I want a place that costs at least 50% more than Michael's, is rated lower, and offers a different room type."},"traveler-3:3":{"text":"For my first-day accommodation, I want a place that costs at least 50% more than Michael's, is rated lower, and offers a different room type.","subject":"Brooke","table":"First-day accommodation","concepts":["Brooke","First-day accommodation","Michael"],"status":"confirmed","family":"rating","raw":"For my first-day accommodation, I want a place that costs at least 50% more than Michael's, is rated lower, and offers a different room type."},"traveler-3:4":{"text":"For my first-day accommodation, I want a place that costs at least 50% more than Michael's, is rated lower, and offers a different room type.","subject":"Brooke","table":"First-day accommodation","concepts":["Brooke","First-day accommodation","Michael"],"status":"confirmed","family":"room type","raw":"For my first-day accommodation, I want a place that costs at least 50% more than Michael's, is rated lower, and offers a different room type."},"traveler-3:5":{"text":"On the second day, I'd like to join Michael for breakfast.","subject":"Brooke","table":"Second-day breakfast","concepts":["Brooke","Second-day breakfast","Michael"],"status":"confirmed","family":"selection","raw":"On the second day, I'd like to join Michael for breakfast."},"traveler-3:6":{"text":"For dinner on the second day, I want to join Wendy.","subject":"Brooke","table":"Second-day dinner","concepts":["Brooke","Second-day dinner","Wendy"],"status":"confirmed","family":"selection","raw":"For dinner on the second day, I want to join Wendy."},"traveler-3:7":{"text":"I also want to stay at the same place as Wendy on the second day.","subject":"Brooke","table":"Second-day accommodation","concepts":["Brooke","Second-day accommodation","Wendy"],"status":"confirmed","family":"selection","raw":"I also want to stay at the same place as Wendy on the second day."},"traveler-3:8":{"text":"For lunch on day 4, I'd like a place that costs more than Wendy's breakfast spot that day, is rated lower, and serves Mexican cuisine.","subject":"Brooke","table":"Fourth-day lunch","concepts":["Brooke","Fourth-day lunch"],"status":"proposed","family":null,"raw":"For lunch on day 4, I'd like a place that costs more than Wendy's breakfast spot that day, is rated lower, and serves Mexican cuisine."},"traveler-3:9":{"text":"For dinner on day 4, I want somewhere with a rating within 1.0 of Michael's lunch, costs at least $20 more, and serves Seafood cuisine.","subject":"Brooke","table":"Fourth-day dinner","concepts":["Brooke","Fourth-day dinner"],"status":"proposed","family":null,"raw":"For dinner on day 4, I want somewhere with a rating within 1.0 of Michael's lunch, costs at least $20 more, and serves Seafood cuisine."},"traveler-3:10":{"text":"On day 5, for breakfast, I'd like to join Wendy.","subject":"Brooke","table":"Fifth-day breakfast","concepts":["Brooke","Fifth-day breakfast"],"status":"proposed","family":null,"raw":"On day 5, for breakfast, I'd like to join Wendy."},"tool-output-3:0":{"text":"Aggarwal Sweet and Restaurant, San Francisco","subject":"Brooke","table":"Fourth-day lunch","concepts":["Brooke","Fourth-day lunch"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Brooke\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 4, \\\"slot_type\\\": \\\"lunch\\\", \\\"selected_value\\\": \\\"Aggarwal Sweet and Restaurant, San Francisco\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:7320\\\", \\\"name\\\": \\\"Aggarwal Sweet and Restaurant\\\", \\\"city\\\": \\\"San Francisco\\\", \\\"price\\\": 17, \\\"rating\\\": 2.9, \\\"cuisines\\\": [\\\"Desserts\\\", \\\"Mexican\\\", \\\"BBQ\\\", \\\"Fast Food\\\", \\\"Cafe\\\"]}}\"}"},"tool-output-3:1":{"text":"Cafe All-Inn, San Francisco","subject":"Brooke","table":"Fourth-day dinner","concepts":["Brooke","Fourth-day dinner"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Brooke\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 4, \\\"slot_type\\\": \\\"dinner\\\", \\\"selected_value\\\": \\\"Cafe All-Inn, San Francisco\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:7851\\\", \\\"name\\\": \\\"Cafe All-Inn\\\", \\\"city\\\": \\\"San Francisco\\\", \\\"price\\\": 81, \\\"rating\\\": 3.8, \\\"cuisines\\\": [\\\"American\\\", \\\"Desserts\\\", \\\"Seafood\\\"]}}\"}"},"tool-output-3:2":{"text":"LargeBedroom gem in historic Red Hook Brooklyn!, San Diego","subject":"Brooke","table":"First-day accommodation","concepts":["Brooke","First-day accommodation"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Brooke\",\"tool\":\"SelectHotel\",\"output\":\"{\\\"day\\\": 1, \\\"slot_type\\\": \\\"accommodation\\\", \\\"selected_value\\\": \\\"LargeBedroom gem in historic Red Hook Brooklyn!, San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"hotel:28:largebedroom_gem_in_historic_red_hook_brooklyn\\\", \\\"name\\\": \\\"LargeBedroom gem in historic Red Hook Brooklyn!\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 787.0, \\\"rating\\\": 3.0, \\\"room_type\\\": \\\"Private room\\\", \\\"rules\\\": [\\\"No visitors\\\"], \\\"max_occupancy\\\": 2}}\"}"},"tool-output-3:3":{"text":"Baskin Robbins, San Diego","subject":"Brooke","table":"Second-day breakfast","concepts":["Brooke","Second-day breakfast"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Brooke\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 2, \\\"slot_type\\\": \\\"breakfast\\\", \\\"selected_value\\\": \\\"Baskin Robbins, San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:6137\\\", \\\"name\\\": \\\"Baskin Robbins\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 48, \\\"rating\\\": 3.5, \\\"cuisines\\\": [\\\"Italian\\\", \\\"Bakery\\\", \\\"BBQ\\\", \\\"Fast Food\\\", \\\"Cafe\\\"]}}\"}"},"tool-output-3:4":{"text":"Chaudhary Di Hatti, San Diego","subject":"Brooke","table":"Second-day dinner","concepts":["Brooke","Second-day dinner"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Brooke\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 2, \\\"slot_type\\\": \\\"dinner\\\", \\\"selected_value\\\": \\\"Chaudhary Di Hatti, San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:4744\\\", \\\"name\\\": \\\"Chaudhary Di Hatti\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 30, \\\"rating\\\": 3.3, \\\"cuisines\\\": [\\\"Desserts\\\", \\\"Pizza\\\", \\\"Italian\\\", \\\"BBQ\\\", \\\"Fast Food\\\"]}}\"}"},"tool-output-3:5":{"text":"Organic Oasis Duplex (EMF-free), San Diego","subject":"Brooke","table":"Second-day accommodation","concepts":["Brooke","Second-day accommodation"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Brooke\",\"tool\":\"SelectHotel\",\"output\":\"{\\\"day\\\": 2, \\\"slot_type\\\": \\\"accommodation\\\", \\\"selected_value\\\": \\\"Organic Oasis Duplex (EMF-free), San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"hotel:28:organic_oasis_duplex_emf_free\\\", \\\"name\\\": \\\"Organic Oasis Duplex (EMF-free)\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 1186.0, \\\"rating\\\": 4.0, \\\"room_type\\\": \\\"Entire home/apt\\\", \\\"rules\\\": [\\\"No visitors\\\", \\\"No smoking\\\"], \\\"max_occupancy\\\": 4}}\"}"},"tool-output-3:6":{"text":"Gupta's Rasoi, San Francisco","subject":"Brooke","table":"Fifth-day breakfast","concepts":["Brooke","Fifth-day breakfast"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Brooke\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 5, \\\"slot_type\\\": \\\"breakfast\\\", \\\"selected_value\\\": \\\"Gupta's Rasoi, San Francisco\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:6795\\\", \\\"name\\\": \\\"Gupta's Rasoi\\\", \\\"city\\\": \\\"San Francisco\\\", \\\"price\\\": 13, \\\"rating\\\": 2.8, \\\"cuisines\\\": [\\\"Cafe\\\", \\\"Bakery\\\", \\\"BBQ\\\", \\\"Mediterranean\\\"]}}\"}"},"traveler-4:1":{"text":"I'm joining Victor, Sebastian, Michael, Wendy, and Brooke for this trip.","subject":null,"table":null,"concepts":["Kenneth","Victor","Sebastian","Michael","Wendy","Brooke"],"status":"confirmed","family":null,"raw":"I'm joining Victor, Sebastian, Michael, Wendy, and Brooke for this trip."},"traveler-4:2":{"text":"For my first-day accommodation, I want a place priced within 50% of Sebastian's day 6 stay that also enforces the same no-pets rule.","subject":"Kenneth","table":"First-day accommodation","concepts":["Kenneth","First-day accommodation","Sebastian","Sixth-day accommodation"],"status":"confirmed","family":"price","raw":"For my first-day accommodation, I want a place priced within 50% of Sebastian's day 6 stay that also enforces the same no-pets rule."},"traveler-4:3":{"text":"For my first-day accommodation, I want a place priced within 50% of Sebastian's day 6 stay that also enforces the same no-pets rule.","subject":"Kenneth","table":"First-day accommodation","concepts":["Kenneth","First-day accommodation","Sebastian","Sixth-day accommodation"],"status":"confirmed","family":"room type","raw":"For my first-day accommodation, I want a place priced within 50% of Sebastian's day 6 stay that also enforces the same no-pets rule."},"traveler-4:7":{"text":"For dinner on the second day, I want a restaurant that serves Italian cuisine, costs within $20 of Michael's first-day dinner, and is rated lower.","subject":"Kenneth","table":"Second-day dinner","concepts":["Kenneth","Second-day dinner","Michael","First-day dinner"],"status":"confirmed","family":"cuisine","raw":"For dinner on the second day, I want a restaurant that serves Italian cuisine, costs within $20 of Michael's first-day dinner, and is rated lower."},"traveler-4:8":{"text":"For dinner on the second day, I want a restaurant that serves Italian cuisine, costs within $20 of Michael's first-day dinner, and is rated lower.","subject":"Kenneth","table":"Second-day dinner","concepts":["Kenneth","Second-day dinner","Michael","First-day dinner"],"status":"confirmed","family":"price","raw":"For dinner on the second day, I want a restaurant that serves Italian cuisine, costs within $20 of Michael's first-day dinner, and is rated lower."},"traveler-4:9":{"text":"For dinner on the second day, I want a restaurant that serves Italian cuisine, costs within $20 of Michael's first-day dinner, and is rated lower.","subject":"Kenneth","table":"Second-day dinner","concepts":["Kenneth","Second-day dinner","Michael","First-day dinner"],"status":"confirmed","family":"rating","raw":"For dinner on the second day, I want a restaurant that serves Italian cuisine, costs within $20 of Michael's first-day dinner, and is rated lower."},"tool-output-4:0":{"text":"Big room near Prospect Park! NY!, San Diego","subject":"Kenneth","table":"First-day accommodation","concepts":["Kenneth","First-day accommodation"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Kenneth\",\"tool\":\"SelectHotel\",\"output\":\"{\\\"day\\\": 1, \\\"slot_type\\\": \\\"accommodation\\\", \\\"selected_value\\\": \\\"Big room near Prospect Park! NY!, San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"hotel:28:big_room_near_prospect_park_ny\\\", \\\"name\\\": \\\"Big room near Prospect Park! NY!\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 752.0, \\\"rating\\\": 2.0, \\\"room_type\\\": \\\"Private room\\\", \\\"rules\\\": [\\\"No parties\\\", \\\"No smoking\\\", \\\"No pets\\\"], \\\"max_occupancy\\\": 1}}\"}"},"traveler-5:1":{"text":"I'm joining Victor, Sebastian, Michael, Wendy, Brooke, and Kenneth for this trip.","subject":null,"table":null,"concepts":["Cynthia","Victor","Sebastian","Michael","Wendy","Brooke","Kenneth"],"status":"confirmed","family":null,"raw":"I'm joining Victor, Sebastian, Michael, Wendy, Brooke, and Kenneth for this trip."},"tool-output-5:0":{"text":"Burger King, San Diego","subject":"Cynthia","table":"Second-day lunch","concepts":["Cynthia","Second-day lunch"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Cynthia\",\"tool\":\"SelectRestaurant\",\"output\":\"{\\\"day\\\": 2, \\\"slot_type\\\": \\\"lunch\\\", \\\"selected_value\\\": \\\"Burger King, San Diego\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"restaurant:28:3018\\\", \\\"name\\\": \\\"Burger King\\\", \\\"city\\\": \\\"San Diego\\\", \\\"price\\\": 20, \\\"rating\\\": 3.8, \\\"cuisines\\\": [\\\"Pizza\\\", \\\"Italian\\\", \\\"French\\\", \\\"Fast Food\\\", \\\"Seafood\\\"]}}\"}"},"tool-output-5:2":{"text":"Comfortable,3 bedroom, 2bath home away from home, San Francisco","subject":"Cynthia","table":"Fourth-day accommodation","concepts":["Cynthia","Fourth-day accommodation"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Cynthia\",\"tool\":\"SelectHotel\",\"output\":\"{\\\"day\\\": 4, \\\"slot_type\\\": \\\"accommodation\\\", \\\"selected_value\\\": \\\"Comfortable,3 bedroom, 2bath home away from home, San Francisco\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"hotel:28:comfortable_3_bedroom_2bath_home_away_from_home\\\", \\\"name\\\": \\\"Comfortable,3 bedroom, 2bath home away from home\\\", \\\"city\\\": \\\"San Francisco\\\", \\\"price\\\": 926.0, \\\"rating\\\": 3.0, \\\"room_type\\\": \\\"Entire home/apt\\\", \\\"rules\\\": [\\\"No children under 10\\\"], \\\"max_occupancy\\\": 5}}\"}"},"tool-output-5:3":{"text":"Brooklyn Garden Apartment, Long Beach","subject":"Cynthia","table":"Sixth-day accommodation","concepts":["Cynthia","Sixth-day accommodation"],"status":"confirmed","family":null,"raw":"{\"actor\":\"Cynthia\",\"tool\":\"SelectHotel\",\"output\":\"{\\\"day\\\": 6, \\\"slot_type\\\": \\\"accommodation\\\", \\\"selected_value\\\": \\\"Brooklyn Garden Apartment, Long Beach\\\", \\\"selected_option\\\": {\\\"option_id\\\": \\\"hotel:28:brooklyn_garden_apartment\\\", \\\"name\\\": \\\"Brooklyn Garden Apartment\\\", \\\"city\\\": \\\"Long Beach\\\", \\\"price\\\": 417.0, \\\"rating\\\": 5.0, \\\"room_type\\\": \\\"Entire home/apt\\\", \\\"rules\\\": [\\\"No children under 10\\\"], \\\"max_occupancy\\\": 4}}\"}"}},"eligible":{"Cynthia":{"traveler-5:0":0.42,"traveler-5:1":0.31,"tool-output-5:0":0.79,"tool-output-5:1":0.23,"tool-output-5:2":0.54,"tool-output-5:3":0.63},"Second-day lunch":{"tool-output-0:2":0.19,"tool-output-1:5":0.61,"tool-output-5:0":0.88},"Brooke":{"traveler-3:0":0.19,"traveler-3:1":0.21,"traveler-3:2":0.77,"traveler-3:3":0.66,"traveler-3:4":0.72,"traveler-3:5":0.33,"traveler-3:6":0.19,"traveler-3:7":0.23,"tool-output-3:0":0.17,"tool-output-3:1":0.16,"tool-output-3:2":0.91,"tool-output-3:3":0.48,"tool-output-3:4":0.26,"tool-output-3:5":0.59,"tool-output-3:6":0.35,"traveler-4:1":0.2,"traveler-5:1":0.26},"First-day accommodation":{"tool-output-0:0":0.46,"tool-output-1:1":0.83,"tool-output-2:0":0.39,"traveler-3:2":0.67,"traveler-3:3":0.64,"traveler-3:4":0.67,"tool-output-3:2":0.86,"traveler-4:2":0.3,"traveler-4:3":0.31,"tool-output-4:0":0.54},"Third-day accommodation":{"tool-output-0:6":0.25},"Fourth-day dinner":{"tool-output-0:8":0.12,"traveler-2:8":0.12,"traveler-2:9":0.16,"tool-output-2:4":0.27,"tool-output-3:1":0.09},"Michael":{"traveler-1:0":0.18,"traveler-1:1":0.11,"tool-output-1:0":0.21,"tool-output-1:1":0.61,"tool-output-1:2":0.42,"tool-output-1:3":0.93,"tool-output-1:4":0.24,"tool-output-1:5":0.22,"tool-output-1:6":0.35,"traveler-2:1":0.15,"traveler-2:8":0.23,"traveler-2:9":0.26,"traveler-2:12":0.16,"traveler-2:13":0.19,"traveler-2:14":0.17,"traveler-3:1":0.16,"traveler-3:2":0.6,"traveler-3:3":0.55,"traveler-3:4":0.51,"traveler-3:5":0.19,"traveler-4:1":0.17,"traveler-4:7":0.36,"traveler-4:8":0.44,"traveler-4:9":0.27,"traveler-5:1":0.11},"Fourth-day accommodation":{"tool-output-0:9":0.31,"traveler-2:13":0.21,"traveler-2:14":0.19,"tool-output-4:3":0.44,"tool-output-5:2":0.45},"Fifth-day breakfast":{"tool-output-1:6":0.36,"traveler-2:10":0.26,"tool-output-2:5":0.3,"tool-output-3:6":0.26,"traveler-4:10":0.14,"traveler-4:11":0.18,"traveler-4:12":0.14,"tool-output-4:4":0.35},"First-day dinner":{"tool-output-1:3":0.92,"traveler-4:7":0.31,"traveler-4:8":0.38,"traveler-4:9":0.2},"Sixth-day accommodation":{"traveler-2:13":0.3,"traveler-2:14":0.32,"tool-output-2:8":0.21,"traveler-4:2":0.1,"traveler-4:3":0.09,"traveler-4:20":0.17,"traveler-4:21":0.21,"traveler-4:22":0.2,"tool-output-5:3":0.49}},"rows":[{"id":"tool-output-1:3","name":"Michael · Day 1 dinner","score":0.93,"priority":true},{"id":"tool-output-3:2","name":"Brooke · Day 1 stay","score":0.91,"priority":true},{"id":"tool-output-5:0","name":"Cynthia · Day 2 lunch","score":0.88,"priority":true},{"id":"tool-output-1:1","name":"Michael · Day 1 stay","score":0.83,"priority":true},{"id":"traveler-3:2","name":"Brooke · Day 1 price","score":0.77,"priority":false},{"id":"traveler-3:4","name":"Brooke · Day 1 room type","score":0.72,"priority":false},{"id":"traveler-3:3","name":"Brooke · Day 1 rating","score":0.66,"priority":false},{"id":"tool-output-5:3","name":"Cynthia · Day 6 stay","score":0.63,"priority":false},{"id":"tool-output-1:5","name":"Michael · Day 2 lunch","score":0.61,"priority":false},{"id":"tool-output-3:5","name":"Brooke · Day 2 stay","score":0.59,"priority":false},{"id":"tool-output-5:2","name":"Cynthia · Day 4 stay","score":0.54,"priority":false},{"id":"tool-output-4:0","name":"Kenneth · Day 1 stay","score":0.54,"priority":false}],"budgets":{"256":[127,"Too long","Too long","Too long",50,"Repeat","Repeat","Too long","Too long","Too long","Too long","Too long"],"512":[127,158,131,"Too long",50,"Repeat","Repeat","Too long","Too long","Too long","Too long","Too long"],"768":[127,158,131,171,50,"Repeat","Repeat","Too long",130,"Too long","Too long","Too long"],"1024":[127,158,131,171,50,"Repeat","Repeat",146,130,"Too long","Too long","Too long"],"1280":[127,158,131,171,50,"Repeat","Repeat",146,130,160,175,"Too long"],"1536":[127,158,131,171,50,"Repeat","Repeat",146,130,160,175,158]},"query":"I am Charlotte.\nI'm traveling with Victor, Sebastian, Michael, Wendy, Brooke, Kenneth, and Cynthia.\nFor lunch on the second day, I'd like to join Cynthia.\n\nFor my third-day accommodation, I want a place priced within 50% of Brooke's first-day stay, with the same room type but rated lower.\n\nOn day 4, for dinner, I'm looking for a bakery restaurant with a rating between 2.7 and 2.9, costing about $5–$26.3 per person.\n\nFor accommodation on day 4, I want a place that costs at least 50% more than Michael's first-day stay, is rated lower, and shares the no-children under 10 rule.\n\nOn day 5, for breakfast, I'd like a spot serving Italian cuisine, priced within 20% of Michael's first-day dinner.\n\nOn day 6, I want to stay at the same place as Brooke.","reference":{"option_id":"hotel:28:largebedroom_gem_in_historic_red_hook_brooklyn","name":"LargeBedroom gem in historic Red Hook Brooklyn!","city":"San Diego","price":787.0,"rating":3.0,"room_type":"Private room","rules":["No visitors"],"max_occupancy":2},"actual":{"option_id":"hotel:28:perfect_location_your_oasis_in_heart_of_chelsea","name":"Perfect Location! Your Oasis in Heart of Chelsea","city":"San Francisco","price":432.0,"rating":2.0,"room_type":"Private room","rules":["No smoking","No parties","No pets"],"max_occupancy":2},"excerpt":"For my third-day accommodation, I want a place priced within 50% of Brooke's first-day stay, with the same room type but rated lower.","run":"concept-subspaces-lab-benchmark-20261206-164249-36d442"}}, D=cfg.data, mode=3, still=mode>=0;
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)],stage=$('#stage'),modal=$('#notes');
+const red='#d63817',hot='#ed411d',ink='#111111',dim='#575b5f',line='#d8dce0',defaultID='traveler-3:2';
+let page=0, focusID=defaultID, cap=1024, narrow=false;
+const keys=['index','retrieve','pack','apply'];
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const rnd=v=>Math.round(v*100)/100;
+function txt(x,y,str,size=16,weight=400,color=ink,anchor='start',extra=''){
+return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" font-weight="'+weight+'" fill="'+color+'" text-anchor="'+anchor+'" '+extra+'>'+esc(str)+'</text>'}
+function lines(x,y,a,s=16,step=22,w=400,c=dim,extra=''){return a.map((v,i)=>txt(x,y+i*step,v,s,w,c,'start',extra)).join('')}
+function rule(a,b,c,d,col=line,w=1,extra=''){return '<path d="M'+a+' '+b+'L'+c+' '+d+'" stroke="'+col+'" stroke-width="'+w+'" fill="none" '+extra+'/>'}
+function path(d,col,w=1,fill='none',extra=''){return '<path d="'+d+'" stroke="'+col+'" stroke-width="'+w+'" fill="'+fill+'" '+extra+'/>'}
+function dot(x,y,r,fill,extra=''){return '<circle cx="'+rnd(x)+'" cy="'+rnd(y)+'" r="'+r+'" fill="'+fill+'" '+extra+'/>'}
+function rect(x,y,w,h,fill,extra=''){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'" '+extra+'/>'}
+function group(x,y,s,body){return '<g transform="translate('+x+' '+y+') scale('+s+')">'+body+'</g>'}
+const strong='style="letter-spacing:-1.7px"';
+const code=(x,y,k,color=dim)=>txt(x,y,k,13,400,color,'start','class="code"');
+const svgOpen=(w,h)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" role="group" aria-label="'+esc(cfg.titles[page])+'" style="font-family:Arial,sans-serif;font-variant-numeric:tabular-nums">';
+function button(k,label,inside,attrs=''){return '<g role="button" class="tap" tabindex="0" data-id="'+esc(k)+'" aria-label="'+esc(label)+'" '+attrs+'>'+inside+'</g>'}
+function wrap(str,width,max=4){
+ let w=[],r='';for(let word of str.split(/\s+/)){if(r.length+word.length>width && r){w.push(r);r=''}r+=(r?' ':'')+word}
+ if(r)w.push(r);if(w.length>max){w=w.slice(0,max);w[max-1]=w[max-1].slice(0,width-2)+'…'}return w}
+function sourceName(k){let v=D.records[k];return v.family? v.family[0].toUpperCase()+v.family.slice(1)+' constraint':k.startsWith('tool')?'Recorded choice':'User statement'}
+function heroCopy(){
+let k=focusID,v=D.records[k],a='';
+a+=lines(0,0,['Per-concept','memory','subspaces'],54,53,600,ink,'style="letter-spacing:-2.8px"');
+a+=lines(1,159,['PCMS stores a record once.','Each concept links back to the','same evidence through its ID.'],17,24,400,dim);
+a+=rule(1,245,280,245);
+let body=dot(7,278,5,hot)+txt(22,284,sourceName(k),17,600)+code(1,310,k);
+let quote=k===defaultID?['“For my first-day accommodation,','I want a place that costs at least','50% more than Michael’s…”']:wrap(v.text,34,4);
+body+=lines(1,347,quote,16,22,400,ink);
+a+=button(k,"Inspect "+k,rect(-3,251,300,185,'transparent','class="hit"')+body,'data-inspect="1"');
+return a
+}
+
+const pi=Math.PI;
+function wave(u,v,i){
+ const r=Math.sqrt(u*u+v*v);
+ const xx=240*(u+.115*v+.05*Math.sin(3*v+i*.4)*r);
+ const yy=77*v-42*u+23*Math.sin(4*u-1.6*v+i*.78)*Math.cos(1.75*v+.45*i)
+    -29*Math.exp(-((u+.32)*(u+.32)*10+(v-.15)*(v-.15)*8)) + 17*Math.sin(3*v+u*1.6+i*.45);
+ return [rnd(250+xx),rnd(105+183*i+.785*yy)]
+}
+let mesh='';
+function surfaces(){
+ if(mesh)return mesh;
+ for(let i=0;i<3;i++){
+  const coords=(r,t)=>wave(Math.cos(t)*r,Math.sin(t)*r,i);
+  function contour(r){
+    let d='';for(let j=0;j<160;j++){d+=(j?'L':'M')+coords(r,2*pi*j/160).join(' ')}
+    return d+'Z'
+  }
+  mesh+=path(contour(1),'none',0,'white')
+  for(let n=1;n<=58;n++){
+   const r=(n/58)**.87;
+   mesh+=path(contour(r),n===58?'#202427':'#687176',n===58?1.12:.52,'none','opacity="'+(n===58?1:rnd(.44+.42*r))+'"')
+  }
+  for(let j=0;j<120;j++){
+   let d='';for(let k=0;k<=40;k++){
+    const r=.055+.945*k/40;
+    d+=(k?'L':'M')+coords(r,2*pi*j/120+.23*(1-r)).join(' ');
+   }
+   mesh+=path(d,'#788187',.42,'none','opacity=".32"')
+  }
+ }
+ return mesh
+}
+let pos=new Map([[defaultID,[-.04,.23]]]);
+function plotPoints(){
+ const nodes=[...new Set(Object.values(D.nodes).flat())].filter(k=>k!==defaultID)
+ nodes.sort((a,b)=>Object.values(D.nodes).filter(ids=>ids.includes(b)).length-Object.values(D.nodes).filter(ids=>ids.includes(a)).length)
+ let seed=5;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ for(let k of nodes){
+  let best=-1,pair;
+  for(let j=0;j<180;j++){
+   let t=rand()*2*pi,r=Math.sqrt(rand())*.89,u=r*Math.cos(t),v=r*Math.sin(t),distance=1000;
+   for(let i=0;i<3;i++){
+    let ids=Object.values(D.nodes)[i]; if(!ids.includes(k))continue;
+    let [x,y]=wave(u,v,i);if(Math.abs(x-wave(...pos.get(defaultID),i)[0])<13)distance=0;let [lx,ly]=wave(.92,-.10,i);distance=Math.min(distance,Math.hypot(x-lx,y-ly)/1.7);
+    for(let [key,uv] of pos){
+      if(!ids.includes(key))continue;
+      let [a,b]=wave(...uv,i);distance=Math.min(distance,Math.hypot(x-a,y-b)/(key===defaultID?1.55:1))
+    }
+   }
+   if(distance>best){best=distance;pair=[u,v]}
+  }pos.set(k,pair)
+ }
+}
+plotPoints()
+function planes(){
+ let s=surfaces(),labels='',high='',dots='',centers=[];
+ Object.entries(D.nodes).forEach(([concept,ids],i)=>{
+  let p=wave(.92,-.10,i), y=[19,188,377][i];
+  labels+=path('M'+p.join(' ')+'L'+(p[0]+27)+' '+(y+10)+'H563','#848a8f',.84)+dot(...p,2.1,ink)
+  labels+=txt(565,y,concept,16,600,ink,'end','stroke="#fff" stroke-width="5" paint-order="stroke"');
+  for(let k of ids){
+    let [x,y]=wave(...pos.get(k),i);
+    if(k===focusID){centers.push([x,y]);continue}
+    dots+=button(k,sourceName(k)+' · '+k,dot(x,y,3.55,'#25282b','class="marker" stroke="white" stroke-width="1.25"')+dot(x,y,10,'transparent','class="hit"'))
+  }
+ });
+ if(centers.length>1){
+  let [x,y]=centers[0],end=centers.at(-1)[1];
+  high+=rule(x,y,x,end,'white',4)+rule(x,y,x,end,hot,1.9,'stroke-dasharray="4 4" class="projection"')
+ }
+ for(let [x,y] of centers){
+   high+=button(focusID,'Inspect '+focusID,dot(x,y,13,'white','stroke="'+hot+'" stroke-width="1.5"')+
+       dot(x,y,7.4,hot)+dot(x,y,14,'transparent','class="hit"'),'data-inspect="1"')
+ }
+ return s+dots+labels+high
+}
+function indexView(){
+ if(narrow)return group(17,48,.85,lines(0,0,['Per-concept memory','subspaces'],42,43,600,ink,strong)+lines(1,81,['PCMS stores a record once. Each concept','links back to the same evidence through its ID.'],17,23))+
+  group(16,163,.636,planes())+group(17,307,1,heroCopy().slice(heroCopy().indexOf('<path')))
+ return group(41,135,1,heroCopy())+group(355,42,1,planes())
+}
+function rankView(){
+ let left='',right='',links='',highlight='',labels='',marks='';
+ let chosen=D.rows.find(v=>v.id===focusID)?focusID:defaultID;
+ let cols=Object.keys(D.eligible), rows=D.rows, x1=250,x2=625;
+ let highlightIds=cols.filter(c=>D.eligible[c][chosen]>.5);
+ const y1=i=>172+i*39,y2=i=>172+i*35.45;
+ rows.forEach((v,j)=>{
+  let active=v.id===chosen,y=y2(j);
+  for(let [i,c] of cols.entries()){
+   let value=D.eligible[c][v.id];
+   if(!(value>.5))continue;
+   let d='M'+x1+' '+y1(i)+'C389 '+y1(i)+' 462 '+y+' '+x2+' '+y;
+   if(active){
+    highlight+=path(d,'white',5)+path(d,hot,2.2);
+    labels+=txt(288,y1(i)+4,value.toFixed(2),14,600,red,'middle','stroke="#fff" paint-order="stroke" stroke-width="6"');
+   }else links+=path(d,'#a1a8ac',1.25);
+  }
+  marks+=dot(x2,y,active?5.5:3.4,active?hot:dim,'stroke="white" stroke-width="1.1"');
+  right+=button(v.id,v.name+' · '+v.score,rect(609,y-16,319,32,'transparent','class="hit"')+
+   txt(644,y+5,v.name,15.2,active?600:400,active?red:ink,'start','class="hover"')+
+   txt(918,y+5,v.score.toFixed(2),15.5,active?700:400,active?red:dim,'end','class="hover"'))
+ });
+ cols.forEach((c,i)=>{
+  let active=highlightIds.includes(c),y=y1(i);
+  left+=txt(41,y+5,c,15.3,active?600:400,active?red:dim);
+  marks+=dot(x1,y,active?5:3.2,active?hot:'#92989c','stroke="white" stroke-width="1"')
+ });
+ let a=txt(40,58,'Each record keeps its highest Jev score',38,600,ink,'start',strong);
+ a+=txt(41,92,'Qwen routes Charlotte’s request to 11 concepts. Jev scores each link for relevance to her request.',17,400,dim);
+ a+=txt(41,131,'Routed concepts',13.5,500,dim)+txt(644,131,'Ranked records',13.5,500,dim)+txt(918,131,'Best score',13.5,500,dim,'end');
+ a+=rule(41,143,919,143)+links+highlight+labels+marks+left+right;
+ a+=rule(41,591,919,591)+code(41,617,chosen,red)+txt(918,617,'Only links scoring above 0.50 appear here.',15,400,dim,'end');
+ return a
+}
+
+function packView(){
+ const sizes=D.budgets[cap],n=sizes.filter(Number.isInteger).length,
+  used=sizes.reduce((a,b)=>a+(Number.isInteger(b)?b:0),0), cols=cap===256?16:cap===512?24:cap>1024?40:32;
+ const count=Math.ceil(cap/cols), pitch=390/cols, rad=pitch*.36;
+ const k=focusID, index=D.rows.findIndex(v=>v.id===k),sel=index<0?4:index;
+ let head=cap===1024?'The actor receives a limited set of evidence':'Repacking the same shortlist';
+ let a=txt(40,58,head,38,600,ink,'start',strong);
+ a+=txt(41,92,cap===1024?'PCMS skips repeated quotes and checks whether each remaining line fits the memory budget.':'Simulation only. This changes the final packing limit while holding the recorded ranking fixed.',17,400,dim);
+ let grid='',table='',start=0,alt=0;
+ grid+=txt(0,0,used.toLocaleString('en-US')+' of '+cap.toLocaleString('en-US')+' tokens',21,600);
+ grid+=txt(388,0,n+' of 12 records',15,400,dim,'end');
+ function point(i,color,k){
+   let x=pitch*(.5+i%cols),y=27+pitch*(.5+Math.floor(i/cols))
+   return dot(x,y,rad,color,k||'')
+ }
+ D.rows.forEach((v,i)=>{
+  let active=sel===i,y=54+i*34.8,m=sizes[i],kept=Number.isInteger(m),color=active?red:kept?ink:'#70757a';
+  if(kept){
+    let shape='';
+    for(let j=start;j<start+m;j++) shape+=point(j,active?hot:alt%2?'#858c92':'#25292c');
+    grid+=button(v.id,v.name+' · '+m+' tokens',shape);
+    start+=m;alt++;
+  }
+  table+=button(v.id,v.name+' · '+m,rect(-3,y-20,409,32,'transparent','class="hit"')+
+   (active?dot(6,y-5,4,hot):'')+txt(21,y,v.name,15.6,active?600:400,color,'start','class="hover"')+
+   txt(399,y,kept?m.toString():m,15.6,active?600:400,color,'end','class="hover"'))
+ });
+ for(let i=used;i<cap;i++)grid+=point(i,'white','stroke="#bbc0c4" stroke-width="1"');
+ grid+=txt(0,449,'Each dot represents one token.',14.5,400,dim)+txt(388,449,(cap-used)+' free',14.5,400,dim,'end');
+ table+=txt(21,0,'Packing order',15,600)+txt(399,0,'Tokens',15,600,ink,'end')+rule(21,15,399,15)+rule(21,451,399,451);
+ let note=sizes[sel]==='Repeat'?'One source sentence supplies multiple constraints. PCMS keeps the first copy.':
+  sizes[sel]==='Too long'?'The complete line would exceed this budget. The packer still tries shorter lines.':
+  (sel===4?'Brooke’s price, room type and rating share the same source sentence.':'Each line includes the subject, status, source text and evidence ID.');
+ a+=group(41,134,1,grid)+group(519,134,1,table);
+ a+=code(41,611,D.rows[sel].id,red)+txt(918,611,note,14,400,dim,'end');
+ return a;
+}
+function applyView(){
+ const ref=D.reference,selected=D.actual;
+ const p0=ref.price*.5,p1=ref.price*1.5;
+ const x=val=>247+val*643/1300, r=val=>247+val*643/5;
+ let a=txt(40,58,'Charlotte’s choice meets all three conditions',37,600,ink,'start',strong);
+ a+=lines(41,106,["“For my third-day accommodation, I want a place priced within 50% of Brooke’s", "first-day stay, with the same room type but rated lower.”"],19.2,26,400,dim);
+ a+=txt(41,166,'Charlotte’s request',14,600,ink)+rule(41,189,919,189);
+ let y=302;
+ a+=txt(41,285,'Price',22,600)+txt(41,310,'Within 50%',16,400,dim);
+ a+=rule(247,y,890,y,'#b4bbc0',1.25)+rule(x(p0),y,x(p1),y,'#555b60',2.2);
+ for(let [value,label] of [[p0,'$393.50'],[p1,'$1,180.50']]){
+  a+=rule(x(value),y-6,x(value),y+9,'#555b60',1.5)+txt(x(value),y+29,label,14.4,400,dim,'middle')
+ }
+ function flag(x,y,label,who,target){
+  const c=target?red:ink;
+  return rule(x,y-32,x,y,c,1)+dot(x,y,6.6,c,'stroke="white" stroke-width="1.8"')+
+      txt(x,y-59,who,14.4,500,c,'middle')+txt(x,y-37,label,20.5,600,c,'middle')
+ }
+ a+=flag(x(selected.price),y,'$432','Charlotte',true)+flag(x(ref.price),y,'$787','Brooke',false);
+ y=438;
+ a+=txt(41,420,'Rating',22,600)+txt(41,445,'Lower than Brooke’s',16,400,dim);
+ a+=rule(247,y,890,y,'#b4bbc0',1.25);
+ for(let i=0;i<6;i++)a+=rule(r(i),y-4,r(i),y+5,dim,1)+txt(r(i),y+25,i,14.5,400,dim,'middle');
+ a+=flag(r(2),y,'2.0','Charlotte',true)+flag(r(3),y,'3.0','Brooke',false)
+ a+=txt(41,520,'Room type',22,600)+txt(41,545,'Same as Brooke’s',16,400,dim);
+ a+=txt(450,509,'Charlotte',14.4,500,red,'middle')+txt(450,533,selected.room_type,20.5,600,red,'middle')
+ a+=txt(684,509,'Brooke',14.4,500,ink,'middle')+txt(684,533,ref.room_type,20.5,600,ink,'middle')
+ a+=txt(567,534,'=',24,400,dim,'middle');
+ a+=rule(41,573,919,573)+dot(49,605,8,hot)+path('M45 605l3 3 5-6','white',1.65)+txt(69,611,'The recorded turn passed.',17,600);
+ a+=txt(918,611,'Brooke’s actual choice supplies the reference price.',15,400,dim,'end');
+ return a
+}
+
+function show(title,contents){$('#copy').innerHTML='<h2>'+esc(title)+'</h2>'+contents;if(!modal.open)modal.showModal()}
+function inspect(k){
+ let v=D.records[k],ids=v.concepts.map(c=>[c,D.eligible[c]?.[k]]);
+ let html='<p>'+esc(v.text)+'</p><p><code>'+esc(k)+'</code></p><p><b>Concept memberships</b></p><ul>'+ids.map(([c,x])=>'<li>'+esc(c)+(x!==undefined?' · '+x.toFixed(2):'')+'</li>').join('')+'</ul>';
+ html+='<p>Scores come from Jev’s first pass over Charlotte’s full request. A concept without a score had no recorded first-pass judgment for this ID.</p>';
+ let idx=D.rows.findIndex(v=>v.id===k);
+ html+='<p><b>Recorded prompt</b><br>'+(idx<0?'Outside the shortlist.':Number.isInteger(D.budgets[1024][idx])?'Included. The complete line added '+D.budgets[1024][idx]+' tokens.':D.budgets[1024][idx]==='Repeat'?'The same source text was already packed for this subject and status.':'The complete line did not fit in the remaining space.')+'</p>';
+ html+='<details><summary>Stored source</summary><pre>'+esc(v.raw)+'</pre></details>';
+ show(sourceName(k),html)
+}
+function notes(){
+ let parts=[
+  '<p>At the end of each turn the adapter passes user requests and state-changing tool observations to PCMS. Qwen assigns concepts and structured fields to numbered spans. PCMS validates the source text and commits the event to a journal.</p><p>Before Charlotte’s turn, 12 events held 152 records with 378 memberships across 27 concepts. The diagram shows all memberships in three of those concepts. Positions and surface shapes are illustrative. Distance has no numerical meaning.</p><p>Brooke’s single sentence yielded separate records for price, rating and room type. Each links to three concepts. An existing subject’s new selection updates its own row. An older version stays in the journal.</p>',
+  '<p>Qwen routed Charlotte’s request to 11 concepts. Jev assessed 93 links covering 61 distinct eligible records. PCMS kept scores above 0.50, merged by record ID and ranked the 12 remaining IDs by their highest score. Multiple lines can point to the same ID.</p><p>The three judgments for the price record are independent of any embedding distance in the drawing. A high score signals relevance, not correctness.</p>',
+  '<p>The first four positions cover requested subject and field pairs. PCMS gives those dependencies priority. It skips repeated text with the same subject and status, then counts the whole prompt after adding each candidate. A long line can be skipped while a shorter one still fits.</p><p>In the recorded read, the clause check added no further records. Other token limits replay only this packing order. They do not rerun routing, clause checks or the actor. Counts include line breaks.</p>',
+  '<p>The actor receives a fixed set of evidence for the turn alongside the base plan, current request, selections and tools. Brooke’s original price rule describes what she wanted. Her confirmed selection supplies the actual price Charlotte compares against.</p><p>Charlotte’s selected room cost 45.1% less than Brooke’s, with a lower rating and the same room type. The recorded turn passed. The trace alone cannot show whether any one record caused that success.</p>'
+ ];
+ let html=parts[page]+'<details><summary>Charlotte’s full request</summary><pre>'+esc(D.query)+'</pre></details>';
+ html+='<details><summary>How the Web Search reader differs</summary><p>Progressive Web Search also links evidence to concepts, but the linked-fields reader can revisit cited documents and inspect a source for the requested value before answering. On question 28, the reader replaced a report title with the quoted symposium title in passage <code>28465:0</code>.</p><p>The frozen development replay scored 7 of 11. One answer changed directly through the new checks. This is separate from the Travel example.</p><code>concept-subspaces-lab-websearch-20261224-130359-linked-fields</code></details>';
+ html+='<details open><summary>Trace and provenance</summary><p>Group Travel Planning · Group 28 · Attempt 1 · Charlotte, turn 6 counting from zero. Qwen3.6-27B and Jev via Polza.</p><p>'+esc(cfg.sources[page])+'</p><code>'+esc(D.run)+'</code><p>Related code</p><code>memory.py · live_memory.py · black_box_memory.py · pcms_travel.py</code><p>Visual method from Google Gemini’s research-visuals skill.</p></details>';
+ show('Trace notes',html)
+}
+function render(animate=false){
+ narrow=!still&&window.innerWidth<=620;
+ let body=[indexView,rankView,packView,applyView][page](),w=960,h=640;
+ if(narrow){
+  if(page===0){w=400;h=750}
+  if(page===1){
+   w=400;h=737;
+   const cols=Object.keys(D.eligible),k=D.rows.some(v=>v.id===focusID)?focusID:defaultID;
+   let v=D.rows.find(x=>x.id===k);
+   body=lines(16,39,['Jev keeps the','strongest match'],32,33,600,ink,strong)+lines(16,106,['PCMS keeps the best score above 0.50','for each ID across 11 routed concepts.'],16,21);
+   body+=txt(16,171,v.name,18,600,red)+code(16,195,k)
+   const names=cols.filter(c=>D.eligible[c][k]>.5);
+   names.forEach((c,i)=>{
+    const y=227+i*28;
+    body+=txt(16,y,c,14)+txt(215,y,D.eligible[c][k].toFixed(2),15,600,red)+path('M259 '+(y-5)+'Q300 '+(y-5)+' 316 250',hot,1.3)
+   });body+=txt(376,256,v.score.toFixed(2),24,600,red,'end')
+   body+=rule(16,301,384,301)+txt(16,328,'Ranked records',16,600);
+   D.rows.forEach((r,j)=>{let y=359+j*32,c=r.id===k?red:ink;body+=button(r.id,r.name,rect(14,y-20,370,31,'transparent','class="hit"')+txt(16,y,r.name,15,400,c)+txt(383,y,r.score.toFixed(2),15,600,c,'end'))})
+  }
+  if(page===2){
+   w=400;h=966;
+   let orig=body;
+   body=lines(16,36,cap===1024?['Seven records','reach the actor']:['Simulated','packing limit'],32,33,600,ink,strong);
+   let first=orig.indexOf('<g transform="translate(41 134)'),second=orig.indexOf('<g transform="translate(519 134)'),end=orig.indexOf('<text x="41" y="611"');
+   body+=orig.slice(first,second).replace('translate(41 134) scale(1)','translate(18 111) scale(.92)')+
+    orig.slice(second,end).replace('translate(519 134) scale(1)','translate(9 556) scale(.89)');
+  }
+  if(page===3){
+   w=400;h=670;
+   body=lines(16,33,['Charlotte’s stay','meets all three rules'],30,34,600,ink,strong)+lines(16,110,wrap('“'+D.excerpt+'”',44,5),16,21);
+   let y=245;
+   for(let [label,cond,a,b] of [['Price','Within 50%','$432','$787'],['Rating','Lower than Brooke’s','2.0','3.0'],['Room type','Same as Brooke’s','Private room','Private room']]){
+    body+=rule(16,y-29,384,y-29)+txt(16,y,label,18,600)+txt(383,y,cond,15,400,dim,'end')+txt(16,y+40,'Charlotte',14,400,red)+txt(224,y+40,'Brooke',14,400,dim)+txt(16,y+73,a,23,600,red)+txt(224,y+73,b,23,600);y+=144
+   }
+   body+=txt(16,664,'The recorded turn passed.',16,600);
+  }
+ }
+ stage.innerHTML=svgOpen(w,h)+body+'</svg>';
+ if(animate&&!still)stage.firstElementChild.setAttribute('class','stagein');
+ $('#budget').hidden=page!==2;
+ $('#hint').textContent=[D.rows.some(v=>v.id===focusID)?'Select a dot to trace a record. Select it again to read the source.':'Outside the shortlist. Retrieve will return to the price example.','Select a ranked record to follow its links.',cap===1024?'Recorded read':'Simulated packing','Group Travel Planning · Group 28'][page];
+ if(page===2&&Number($('#budget select').value)!==cap)$('#budget select').value=cap;
+ $('#position').textContent=(page+1)+' / 4';
+ $$('.steps button')[0].disabled=page===0;$$('.steps button')[1].disabled=page===3;
+ $$('nav button').forEach((el,i)=>el.setAttribute('aria-current',String(i===page)));
+}
+function go(n){
+ if(n<0||n>3)return;
+ if(n===0)cap=1024;
+ if(n===0&&(page===0||!pos.has(focusID)))focusID=defaultID;
+ if(n!==0&&!D.rows.some(v=>v.id===focusID))focusID=defaultID;
+ page=n;
+ if(!still&&location.hash!=='#'+keys[n])history.replaceState(null,'','#'+keys[n]);
+ render(true);if(narrow)window.scrollTo(0,0)
+}
+function save(){
+ const element=stage.firstElementChild.cloneNode(true);
+ element.removeAttribute('class');
+ element.insertAdjacentHTML('afterbegin','<rect width="100%" height="100%" fill="white"/><style>text{font-family:Arial,sans-serif;letter-spacing:-.22px}text.code{font:13px Consolas,monospace;letter-spacing:0}</style>');
+ const href=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(element)],{type:'image/svg+xml'}));
+ const a=document.createElement('a');a.href=href;a.download='PCMS-'+keys[page]+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(href),3000)
+}
+$$('nav button').forEach((el,i)=>el.onclick=()=>go(i));
+for(let c of Object.keys(D.budgets))$('#budget select').add(new Option(Number(c).toLocaleString('en-US'),c,false,+c===1024));
+$('#budget select').onchange=e=>{cap=Number(e.target.value);render()};
+function activate(el,keyboard){
+ const k=el.dataset.id;
+ if(el.dataset.inspect||k===focusID){inspect(k);return}
+ focusID=k;render();if(keyboard)stage.querySelector('[data-id="'+k+'"]')?.focus({preventScroll:true})
+}
+stage.addEventListener('click',e=>{let b=e.target.closest('[data-id]');if(b)activate(b,false)});
+document.addEventListener('keydown',e=>{
+ if(modal.open||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(page+(e.key==='ArrowRight'?1:-1))}
+ if((e.key==='Enter'||e.key===' ')&&e.target.dataset.id){e.preventDefault();activate(e.target,true)}
+});
+window.addEventListener('resize',()=>{if(!still&&narrow!==(innerWidth<=620))render()});
+window.addEventListener('hashchange',()=>go(keys.indexOf(location.hash.slice(1))));
+if(still)document.body.classList.add('still');
+go(still?mode:Math.max(0,keys.indexOf(location.hash.slice(1))));
+</script></body></html>

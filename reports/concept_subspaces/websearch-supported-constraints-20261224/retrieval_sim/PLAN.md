@@ -1,0 +1,5 @@
+# Offline proposal recovery
+
+Pre-scoring hypothesis • A proposal can be correct even if its cited source only identifies an intermediate subject. Recheck a prior answer to the same requested field against a new source linked to names in the prior references. Preserve the current selection unless the old proposal links both sources. Separately test a quotation directly identified by a word in the requested field and a strong clue-matching alternative with literal value support. Treat time conflicts as uncertainty.
+
+Target • Observe two additional exact answers over the 11 frozen finals while preserving all five existing passes. Check the source links, quote IDs and disagreement between evidence availability, inference, and released evaluation. Run the same rules across all questions. Freeze choices before score lookup. Budget at most 30 actions including one submission per case. Surface up to five 360-character quotes. Explore weak and strict variants. This is a retrospective development analysis after prior audits, not a held-out test. Do not query providers or use previous final answers outside the given trace.

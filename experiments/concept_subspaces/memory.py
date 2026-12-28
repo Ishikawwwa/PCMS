@@ -82,6 +82,19 @@ class Snapshot:
     def recall(self, concepts: tuple[str, ...], *, limit: int) -> tuple[Memory, ...]:
         return tuple(memory for memory, _ in self.rank(concepts)[:limit])
 
+    def concept_sets(self, *, entity_key=None):
+        """Join active records by their bound subject, never by a shared label."""
+        from .concept_sets import ConceptSets, Membership
+
+        key = entity_key or (lambda row: row.subject)
+        return ConceptSets(
+            Membership(concept, entity, row.id,
+                       "support" if row.status == "confirmed" else "lead")
+            for row in self.by_id.values()
+            if self.available(row) and row.status != "withdrawn" and (entity := key(row))
+            for concept in row.concepts
+        )
+
 
 @dataclass(frozen=True)
 class ReadScope:

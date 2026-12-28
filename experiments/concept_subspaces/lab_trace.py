@@ -1,15 +1,20 @@
 """Append-only experiment events and cooperative control at operation boundaries."""
 
-from dataclasses import asdict, is_dataclass
-from datetime import datetime, timezone
 import json
 import math
 import os
-from pathlib import Path
 import re
 import time
+from dataclasses import asdict, is_dataclass
+from datetime import UTC, datetime
+from pathlib import Path
 
-from constraint_memory.polza import PolzaClient, ProviderError
+from constraint_memory.polza import (
+    ChatRefused,
+    EmbeddingRefused,
+    PolzaClient,
+    ProviderError,
+)
 from constraint_memory.secrets import redact
 
 
@@ -81,7 +86,7 @@ class LabTrace:
 
     def emit(self, kind, title, **data):
         self.sequence += 1
-        row = {"seq": self.sequence, "at": datetime.now(timezone.utc).isoformat(), "kind": kind,
+        row = {"seq": self.sequence, "at": datetime.now(UTC).isoformat(), "kind": kind,
                "title": title, "data": json_object(data)}
         with self.timeline.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -144,6 +149,7 @@ class LabPolzaClient(PolzaClient):
     def _with_retries(self, send, *args, **kwargs):
         retries = 0
         unavailable = 0
+        retried_refusal = False
         while True:
             self.call_sequence = None
             records_before = len(self.records)
@@ -157,8 +163,27 @@ class LabPolzaClient(PolzaClient):
                     "Polza completion stream failed",
                     "Polza returned an invalid JSON response",
                 ))
-                persistent = self.persistent_backoff and re.match(
-                    r"Polza (?:returned|public transport warmup returned) HTTP (?:429|503)\b", message)
+                if isinstance(error, ChatRefused) or (
+                    isinstance(error, EmbeddingRefused) and failed.get("operation") == "search-embedding"
+                ):
+                    if retried_refusal:
+                        raise
+                    # Explicit access and content denials stop. An unspecified
+                    # refusal is only retried once on a previously working model.
+                    retryable = error.reason in {"rate limit", "temporary outage"}
+                    if isinstance(error, EmbeddingRefused) and error.reason == "unspecified":
+                        retryable = any(row.get("operation") == "search-embedding"
+                                        and row.get("model") == failed.get("model")
+                                        and row.get("request_status") == "completed"
+                                        for row in self.records[:records_before])
+                    retried_refusal = True
+                # A connection loss between 503s must not exhaust the short retry
+                # budget. Keep malformed streams, validation and billing errors bounded.
+                persistent = self.persistent_backoff and (
+                    re.match(r"Polza (?:returned|public transport warmup returned) HTTP (?:429|502|503|504)\b", message)
+                    or message.startswith("Polza network request failed")
+                    or re.match(r"Polza completion stream failed \((?:read_failed|truncated|provider_error)\)", message)
+                )
                 if (not persistent and retries >= self.transient_retries) or not retryable or failed.get("request_status") != "failed":
                     raise
                 if persistent:
@@ -208,6 +233,11 @@ class LabPolzaClient(PolzaClient):
             self.call_sequence = previous
 
     def _record_usage(self, record):
+        if (record.get("operation") == "search-embedding" and record.get("request_status") == "failed"
+                and record.get("cost_rub") is None
+                and record.get("error", "").startswith("Polza network request failed (")
+                and record["error"].endswith("; safe connection retries exhausted")):
+            record.update(request_sent=False, billing_status="not_sent", total_tokens=0, cost_rub=0)
         super()._record_usage(record)
         self.trace.emit("usage", "Provider usage", request=self.call_sequence, **record)
 

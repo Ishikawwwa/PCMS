@@ -173,7 +173,9 @@ def run_pcms(sample, runtime, env, llm, directory, count, max_steps, memory_toke
     def complete(operation, system, data, schema):
         return polza_json(llm.client, directory, llm.condition, operation, system, data, schema)
 
-    memory = BlackBoxMemory(directory / "pcms_memory.jsonl", complete, count, trace,
+    from .indexed_memory import MODE, IndexedMemory
+    memory_type = IndexedMemory if read_mode == MODE else BlackBoxMemory
+    memory = memory_type(directory / "pcms_memory.jsonl", complete, count, trace,
                             read_mode=read_mode, judge=judge)
     base = sample["base_person"]
     checkpoint = directory / "checkpoint.json"

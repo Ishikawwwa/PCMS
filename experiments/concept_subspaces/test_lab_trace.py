@@ -12,6 +12,37 @@ from .lab_trace import LabPolzaClient, LabStopped, LabTrace, atomic_json, read_j
 from .run_travel_benchmark import summarize
 
 
+def test_websearch_key_is_a_dashboard_asset_outside_experiments(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from . import run_websearch, websearch_env
+    from .lab_websearch_gold import export_gold
+
+    runs = Runs(tmp_path)
+    name = "concept-subspaces-lab-websearch-test"
+    case = tmp_path / name
+    case.mkdir()
+    atomic_json(case / "manifest.json", {"kind": "websearch", "status": "complete"})
+    before = runs.list()
+    monkeypatch.setattr(run_websearch, "dataset", lambda: [
+        {"id": 8, "questions": ["Earlier question?", "Which planet?"],
+         "answers": ["explanation|Juno", "explanation|Vénus"]},
+    ])
+    monkeypatch.setattr(websearch_env, "load_source", lambda: SimpleNamespace(
+        extract_exact_answer=lambda text: text.split("|")[1],
+    ))
+    export_gold(tmp_path)
+    assert runs.list() == before
+    assert [f["path"] for f in runs.files(name)] == ["manifest.json"]
+    key = read_json(runs.file("concept-subspaces-references", "websearch.json"))
+    assert key == {
+        "dataset_sha256": websearch_env.DATA_SHA,
+        "search_env_sha256": websearch_env.ENV_SHA,
+        "answers": {"8": ["Juno", "Vénus"]},
+        "final_questions": {"8": "Which planet?"},
+    }
+
+
 def wait_for_state(path, status, operation):
     until = time.monotonic() + 4
     while time.monotonic() < until:
@@ -235,7 +266,147 @@ def test_checkpoint_retry_delays_are_bounded_and_only_extended_for_transient_pcm
     assert checkpoint_retry_delay("HTTP 401", "provider", 0, True) is None
     assert checkpoint_retry_delay("router validation failed", None, 0, True) is None
 
-@pytest.mark.parametrize("status", [429, 503])
+def test_persistent_mixed_outage_retries_one_decision_with_billing_history(tmp_path, monkeypatch):
+    waits, attempts = [], []
+    monkeypatch.setattr("experiments.concept_subspaces.lab_trace.time.sleep", waits.append)
+    failures = [
+        "Polza network request failed (TimeoutError); safe connection retries exhausted",
+        "Polza returned HTTP 503 for /api/v1/chat/completions",
+        "Polza completion stream failed (read_failed)",
+        "Polza completion stream failed (truncated)",
+        "Polza completion stream failed (provider_error): Polza stream returned a provider error",
+        "Polza network request failed (ConnectionResetError)",
+        "Polza completion stream failed (provider_error)",
+    ]
+
+    def transport(method, path, body):
+        attempts.append(json.dumps(body, sort_keys=True))
+        if failures:
+            message = failures.pop(0)
+            raise ProviderError(message, request_sent="network" not in message)
+        return {"id": "ok", "model": "qwen/qwen3.6-27b", "choices": [{"message": {"content": "OK"}}],
+                "usage": {"prompt_tokens": 8, "completion_tokens": 2}}
+
+    with LabPolzaClient(trace=LabTrace(tmp_path), api_key="test", transport=transport,
+                        transient_retries=3, persistent_backoff=True, max_total_tokens=math.inf,
+                        max_cost_rub=None) as client:
+        assert client.complete([{"role": "user", "content": "choose"}])["id"] == "ok"
+        assert [r["request_status"] for r in client.records] == ["failed"] * 7 + ["completed"]
+        assert client.records[0]["billing_status"] == "not_sent"
+        assert client.records[4]["billing_status"] == "unknown_after_failed_request"
+    assert len(set(attempts)) == 1
+    assert waits == [10, 20, 40, 80, 160, 300, 300]
+
+
+@pytest.mark.parametrize(("error", "count"), [
+    ("Polza returned HTTP 401", 1), ("Polza returned HTTP 402", 1),
+    ("Polza returned HTTP 400", 1), ("Polza completion stream failed (invalid_stream)", 4),
+])
+def test_persistent_mode_does_not_loop_on_permanent_failures(tmp_path, monkeypatch, error, count):
+    monkeypatch.setattr("experiments.concept_subspaces.lab_trace.time.sleep", lambda delay: None)
+    attempts = []
+
+    def transport(method, path, body):
+        attempts.append(body)
+        assert len(attempts) <= count
+        raise ProviderError(error, request_sent=False)
+
+    with LabPolzaClient(trace=LabTrace(tmp_path), api_key="test", transport=transport,
+                        transient_retries=3, persistent_backoff=True) as client:
+        with pytest.raises(ProviderError):
+            client.complete([{"role": "user", "content": "choose"}])
+    assert len(attempts) == count
+
+
+@pytest.mark.parametrize(("body", "attempts"), [
+    (b"{}", 1), (b"temporarily unavailable", 2), (b"rate limit", 2),
+    (b"permission denied", 1), (b"moderation", 1),
+])
+def test_chat_refusal_limits_retries_to_transient_responses(tmp_path, monkeypatch, body, attempts):
+    from constraint_memory.polza import ChatRefused
+    waits, calls = [], []
+    monkeypatch.setattr("experiments.concept_subspaces.lab_trace.time.sleep", waits.append)
+
+    def transport(method, path, payload):
+        calls.append(json.dumps(payload, sort_keys=True))
+        assert len(calls) <= attempts
+        raise ChatRefused(path, body)
+
+    with LabPolzaClient(trace=LabTrace(tmp_path), api_key="test", transport=transport,
+                        transient_retries=3, persistent_backoff=True, max_total_tokens=math.inf,
+                        max_cost_rub=None) as client:
+        with pytest.raises(ChatRefused):
+            client.complete([{"role": "user", "content": "choose"}])
+        assert len(calls) == attempts and len(set(calls)) == 1
+        assert waits == [10] * (attempts - 1)
+        assert len(client.records) == attempts
+        assert all(r["request_status"] == "failed" for r in client.records)
+
+
+@pytest.mark.parametrize(("body", "prior", "attempts"), [
+    (b"{}", True, 2), (b"{}", False, 1), (b"temporarily unavailable", False, 2),
+    (b"access denied", True, 1), (b"content_filter", True, 1), (b"<html>", True, 1),
+])
+def test_embedding_refusal_is_bounded(tmp_path, monkeypatch, body, prior, attempts):
+    from constraint_memory.polza import EmbeddingRefused
+    from .websearch_env import embed, MODEL
+    calls = []
+    monkeypatch.setattr("experiments.concept_subspaces.lab_trace.time.sleep", lambda _: None)
+
+    def transport(method, path, payload):
+        calls.append((method, path, payload.copy()))
+        assert len(calls) <= attempts
+        raise EmbeddingRefused(path, body)
+
+    with LabPolzaClient(trace=LabTrace(tmp_path), api_key="test", transport=transport,
+                        transient_retries=3, persistent_backoff=True) as client:
+        if prior:
+            client.records.append(dict(operation="search-embedding", request_status="completed", model=MODEL))
+        with pytest.raises(EmbeddingRefused):
+            client._with_retries(embed, client, "same query")
+        assert calls == [("POST", "/embeddings", {"model": MODEL, "input": "same query"})] * attempts
+        assert client.records[-1]["cost_rub"] is None
+
+
+def test_embedding_connection_timeout_is_unbilled(tmp_path):
+    from .websearch_env import embed
+
+    def transport(*args):
+        raise ProviderError("Polza network request failed (TimeoutError); safe connection retries exhausted",
+                            request_sent=False)
+
+    with LabPolzaClient(trace=LabTrace(tmp_path), api_key="test", transport=transport) as client:
+        with pytest.raises(ProviderError):
+            embed(client, "test")
+        assert client.records[-1]["billing_status"] == "not_sent"
+        assert client.records[-1]["cost_rub"] == 0
+
+
+def test_network_backoff_respects_pause_and_stop(tmp_path):
+    control = tmp_path / "control.json"
+    atomic_json(control, {"mode": "run", "revision": 0})
+    trace = LabTrace(tmp_path, control)
+    attempts = []
+
+    def transport(method, path, body):
+        attempts.append(body)
+        raise ProviderError("Polza network request failed (TimeoutError)", request_sent=False)
+
+    with LabPolzaClient(trace=trace, api_key="test", transport=transport,
+                        persistent_backoff=True) as client, ThreadPoolExecutor() as pool:
+        worker = pool.submit(client.complete, [{"role": "user", "content": "choose"}])
+        try:
+            wait_for_state(trace.state_path, "running", "Retry Polza request")
+            atomic_json(control, {"mode": "pause", "revision": 1})
+            wait_for_state(trace.state_path, "paused", "Waiting to retry Polza request")
+        finally:
+            atomic_json(control, {"mode": "stop", "revision": 2})
+        with pytest.raises(LabStopped):
+            worker.result(timeout=4)
+        assert len(attempts) == 1
+
+
+@pytest.mark.parametrize("status", [429, 502, 503, 504])
 def test_persistent_backoff_reuses_payload_until_jev_recovers(tmp_path, monkeypatch, status):
     waits, attempts = [], []
     monkeypatch.setattr("experiments.concept_subspaces.lab_trace.time.sleep", waits.append)

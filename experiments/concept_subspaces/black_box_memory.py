@@ -148,6 +148,9 @@ class BlackBoxMemory(ConceptMemory):
                 table, row = entry["table"], entry["row"]
                 subject = entry["subject"]
                 family = entry.get("constraint_family")
+                for field, value in (("table", table), ("row", row), ("constraint_family", family)):
+                    if value is not None and not isinstance(value, str):
+                        raise ValueError(f"{field} must be a string or null")
                 concepts = [name.strip() for name in concepts]
                 if evidence_subject is not None and evidence_subject not in concepts:
                     concepts = [evidence_subject, *concepts]
@@ -367,6 +370,7 @@ Omit clauses that can be answered entirely from the request."""
             self.trace.emit("retrieval", "Packed actor context", mode=self.read_mode, concepts=concepts,
                             packing="dependency_first" if self.read_mode != "jev-compact" else "source_quotes",
                             dependency_ids=priority, token_limit=token_limit, **result)
+        result["source_lines"] = lines
         return result
 
     def _compact(self, query, token_limit, concepts, selected, candidates):

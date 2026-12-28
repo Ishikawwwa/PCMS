@@ -72,6 +72,32 @@ def stub_network(monkeypatch):
     return connections, factory_calls
 
 
+def test_embedding_refusal_keeps_only_safe_category(stub_network):
+    connections, _ = stub_network
+    connections.append(Connection([Response(), Response(403, {"error": "access denied: sensitive-query"})]))
+    with PolzaClient(api_key="offline-key") as client:
+        with pytest.raises(module.EmbeddingRefused) as exc:
+            client._request("POST", "/embeddings", {"input": "sensitive-query"})
+        assert exc.value.reason == "access restriction"
+        assert "sensitive-query" not in str(exc.value)
+        assert exc.value.request_sent is True
+
+
+@pytest.mark.parametrize(("message", "reason"), [
+    ("content_filter", "content restriction"), ("access denied", "access restriction"),
+    ("temporarily unavailable", "temporary outage"), ("unknown", "unspecified"),
+])
+def test_chat_refusal_keeps_only_safe_category(stub_network, message, reason):
+    connections, _ = stub_network
+    connections.append(Connection([Response(), Response(403, {"error": message + " private-input"})]))
+    with PolzaClient(api_key="offline-key") as client:
+        with pytest.raises(module.ChatRefused) as exc:
+            client._request("POST", "/chat/completions", {})
+        assert exc.value.reason == reason
+        assert "private-input" not in str(exc.value)
+        assert exc.value.request_sent is True
+
+
 def test_verified_tls_catalog_warmup_and_completion_share_connection(stub_network):
     connections, calls = stub_network
     connection = Connection([Response(), Response(payload={"data": []}), Response(payload={"choices": []})])

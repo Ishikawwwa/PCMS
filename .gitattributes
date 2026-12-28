@@ -1,0 +1,6 @@
+# The Web Search runner validates the original bytes of the frozen sources.
+experiments/concept_subspaces/*.py -text
+experiments/concept_subspaces/*.json -text
+experiments/concept_subspaces/lab_ui/* -text
+configs/websearch-*.json -text
+src/constraint_memory/polza.py -text

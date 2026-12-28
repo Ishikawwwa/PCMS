@@ -1,0 +1,7 @@
+# Offline retrieval diagnostic
+
+Use the seven recorded misses only. Previous audits and labels are known. This is exploratory. No fresh actor, embedder, reranker or session. Preserve the entity search prefix up to the first review and the 1,024-token memory. Take only the first intersection leader, request, first open documents and pre-review history. Freeze query and excerpt selections before scoring.
+
+Hypothesis • A missing-field query attached to the leading name can recover evidence for one miss. Adding earlier logged Jev local winners from identical histories should expose a second. I expect at least two more cases with the full target text or both requested attributes in one opened source versus recorded review. Check if a source appears in one of the first two unopened lexical hits, then whether five 360-character passage slots retain the evidence. Report whether three additional evidence paths exist.
+
+Compare recorded review, no new review, lead + field, current and prior Jev title probes, title + field, and a mixture starting with the leader then earlier local winners. Stress field phrasing, 1–5 searches, opening depth 1–2 and quote packing. Permit up to 30 actions including one final submission. Only use the index's actual six lexical results. Never infer the dense tail. Keep the requested field and clue evidence separate when assessing results. Report literal availability, budgeted quotes and qualitative linkage, never infer actor success or unseen retention.

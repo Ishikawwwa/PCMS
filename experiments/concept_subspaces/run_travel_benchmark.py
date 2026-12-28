@@ -10,7 +10,7 @@ import time
 
 from constraint_memory.secrets import redact
 
-from .black_box_memory import JEV_READ_MODES, READ_MODES
+from .indexed_memory import JEV_READ_MODES, READ_MODES
 from .jev import JEV_MODEL
 from .lab_trace import LabTrace, read_json, atomic_json
 from .run_live import ROOT

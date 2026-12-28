@@ -33,6 +33,37 @@ class BudgetExceeded(RuntimeError):
     pass
 
 
+class PolzaRefused(ProviderError):
+    """Keep only the category. Provider error bodies can echo private inputs."""
+    def __init__(self, path, body):
+        self.reason = _refusal_reason(body)
+        super().__init__(f"Polza returned HTTP 403 for {path} ({self.reason})", request_sent=True)
+
+
+class EmbeddingRefused(PolzaRefused):
+    pass
+
+
+class ChatRefused(PolzaRefused):
+    pass
+
+
+def _refusal_reason(body):
+    """Return only fixed diagnostic labels. Never log response text or echoed input."""
+    text = body[:8192].decode("utf-8", errors="replace").casefold()
+    for label, hints in (
+        ("content restriction", ("moderation", "content_filter", "content policy", "safety", "модерац")),
+        ("access restriction", ("permission", "access denied", "not allowed", "api key",
+                                "api_key", "forbidden", "region", "доступ", "запрещ")),
+        ("rate limit", ("rate_limit", "rate limit", "too many requests")),
+        ("temporary outage", ("temporarily unavailable", "service unavailable")),
+        ("gateway page", ("<html", "<!doctype", "captcha")),
+    ):
+        if any(hint in text for hint in hints):
+            return label
+    return "unspecified"
+
+
 class PolzaClient:
     def __init__(self, model="qwen/qwen3.6-27b", base_url="https://polza.ai/api/v1",
                  api_key=None, temperature=0.0, max_tokens=4096, seed=20261013,
@@ -210,7 +241,11 @@ class PolzaClient:
                 connection.request(method, target, body=body, headers=headers)
                 response = connection.getresponse()
                 if not 200 <= response.status < 300:
-                    response.read()
+                    body_error = response.read()
+                    if response.status == 403 and method == "POST" and path == "/embeddings":
+                        raise EmbeddingRefused(urllib.parse.urlsplit(target).path, body_error)
+                    if response.status == 403 and method == "POST" and path == "/chat/completions":
+                        raise ChatRefused(urllib.parse.urlsplit(target).path, body_error)
                     # A POST is never repeated after request bytes may have been
                     # sent, even on 429/5xx. Remote error bodies may echo secrets.
                     if safe_read and response.status in {429, 502, 503, 504} and attempt < attempts - 1:
@@ -296,13 +331,13 @@ class PolzaClient:
         if self.max_cost_rub is not None and sum(costs) >= self.max_cost_rub:
             raise BudgetExceeded("Group RUB spending cap reached (one in-flight request may exceed it)")
 
-    def complete(self,messages,tools=None,operation=None,max_tokens=None,json_output=False,response_schema=None):
+    def complete(self,messages,tools=None,operation=None,max_tokens=None,json_output=False,response_schema=None,stop=None):
         started=time.perf_counter()
         count_before=len(self.records)
         previous_operation=self.operation
         self.operation=operation or self.operation
         try:
-            return self._complete(messages,tools,operation,max_tokens,json_output,response_schema)
+            return self._complete(messages,tools,operation,max_tokens,json_output,response_schema,stop)
         except ProviderError as error:
             if len(self.records)==count_before:
                 sent=error.request_sent
@@ -327,7 +362,7 @@ class PolzaClient:
             with self.usage_path.open("a",encoding="utf-8") as stream:
                 stream.write(json.dumps(redact(record),ensure_ascii=False)+"\n")
 
-    def _complete(self, messages, tools=None, operation=None, max_tokens=None, json_output=False,response_schema=None):
+    def _complete(self, messages, tools=None, operation=None, max_tokens=None, json_output=False,response_schema=None,stop=None):
         op = operation or self.operation
         configured_cap=self.extraction_max_tokens if op=="extraction" else self.max_tokens
         cap = min(max_tokens or configured_cap, configured_cap)
@@ -337,6 +372,8 @@ class PolzaClient:
                                    "temperature": self.temperature, "max_tokens": cap, "seed": self.seed}
         if tools:
             payload.update(tools=tools, tool_choice="auto")
+        if stop:
+            payload["stop"] = stop
         if json_output:
             payload["response_format"] = {"type": "json_object"}
         if response_schema is not None:

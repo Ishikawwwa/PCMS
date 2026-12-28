@@ -186,7 +186,7 @@ class ConceptMemory:
     def _unstructured_write(self, event, error):
         raise error
 
-    def observe(self, event: Evidence) -> list[Memory]:
+    def observe(self, event: Evidence, *, verbatim: bool = False) -> list[Memory]:
         if event.id in self.events:
             if not event.matches_saved(self.events[event.id]):
                 raise ValueError(f"Conflicting evidence ID {event.id}")
@@ -207,7 +207,15 @@ class ConceptMemory:
             staging.replace(self.pending_path)
         data = {"catalog": self.catalog(self.snapshot()), "event": asdict(event)}
         try:
-            output = self._write("write", data)
+            if verbatim:
+                # The event itself is the record. A saved thought remains provisional.
+                output = {"verbatim": True, "memories": [{
+                    "quote": event.text, "concepts": [event.subject or event.kind],
+                    "status": "proposed" if event.kind == "action" else "confirmed",
+                    "table": None, "row": None,
+                }]}
+            else:
+                output = self._write("write", data)
             records, aliases = self._extract(event, output)
         except (ValueError, TypeError, KeyError) as error:
             # Keep the original raw evidence and allow a single corrected write.

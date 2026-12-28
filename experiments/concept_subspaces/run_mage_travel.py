@@ -17,7 +17,7 @@ from constraint_memory.polza import ProviderError
 from constraint_memory.secrets import load_env, redact
 
 from .lab_trace import LabPolzaClient, LabStopped, LabTrace
-from .black_box_memory import JEV_READ_MODES, READ_MODES
+from .indexed_memory import JEV_READ_MODES, READ_MODES
 from .jev import JEV_MODEL, JevRelevance
 from .pcms_travel import run_pcms
 from .legacy_pcms_travel import run_pcms as run_legacy_pcms
@@ -30,23 +30,32 @@ MAGE_COMMIT = "ace693139dc43e8bdb3076da4127483b41a5060f"
 class MagePolza:
     """Preserve author prompt and per-action reasoning switches on Polza."""
 
-    def __init__(self, client, directory, condition, actor_thinking):
+    def __init__(self, client, directory, condition, actor_thinking, *, action_stop=None, action_max_tokens=None):
         self.client = client
         self.directory = directory
         self.condition = condition
         self.enable_thinking = actor_thinking
         self.turn = 0
+        self.action_stop = action_stop
+        self.action_max_tokens = action_max_tokens
+        self.last_finish_reason = None
 
-    def run(self, prompt, system_prompt=None):
+    def run(self, prompt, system_prompt=None, *, response_schema=None):
         messages = [{"role": "system", "content": system_prompt or "You are a helpful assistant."},
                     {"role": "user", "content": prompt}]
         self.client.set_scope(self.condition, self.turn)
         reasoning = self.client.reasoning
         self.client.reasoning = {"enabled": self.enable_thinking}
         try:
-            response = self.client.complete(messages, operation="agent")
+            options = {"response_schema": response_schema} if response_schema is not None else {}
+            if self.action_stop and response_schema is None:
+                options["stop"] = self.action_stop
+            if self.action_max_tokens is not None:
+                options["max_tokens"] = self.action_max_tokens
+            response = self.client.complete(messages, operation="agent", **options)
         finally:
             self.client.reasoning = reasoning
+        self.last_finish_reason = response["choices"][0].get("finish_reason")
         action = response["choices"][0]["message"].get("content")
         if not isinstance(action, str) or not action.strip():
             raise ValueError("Polza returned no MAGE action or verdict")

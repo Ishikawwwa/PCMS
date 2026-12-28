@@ -6,6 +6,14 @@ See the [lab setup and run instructions](reports/concept_subspaces/lab_console.m
 
 Open the [interactive PCMS implementation walkthrough](experiments/concept_subspaces/docs/pcms-implementation-overview.html) locally in a browser to step through source capture, state revisions, retrieval and the actor handoff. The walkthrough is maintained with PCMS freezes and commits.
 
+## Progressive Web Search
+
+The 28 December 2026 snapshot includes the incremental concept index, evidence retrieval, independent opening search, candidate review, checkpoint recovery and the lab dashboard. The [Web Search guide](experiments/concept_subspaces/docs/websearch.md) covers setup and restoring the frozen configuration. In Overview, select a task to explore its questions, sources, concepts and searches.
+
+The [reference configuration](configs/websearch-reference.json) records the model settings and hashes of the 70 experiment sources. Run histories, API credentials, downloaded indexes and external model dependencies stay outside Git. A new checkout can reproduce the configuration. Resuming a particular task also requires its local run folder.
+
+The repository includes WebShopping support as well. To restore its setup helpers, copy the contents of `scripts/webshop-pilot` into `tmp/webshop-pilot` alongside the local runtime and catalog. The [Travel diagrams](reports/concept_subspaces/pcms-visuals/report.md) illustrate a recorded read. Historical Web Search investigations under `reports/concept_subspaces` contain analysis code and notes. Replaying those analyses requires their original local traces and generated inputs.
+
 ## Travel Planning paper and results
 
 The full MemoryArena Travel Planning evaluation covered 270 groups. PCMS passed 1,288 of 1,869 travelers (68.91%) and fully solved 67 groups (24.81%). The released MAGE scorer reproduced the saved PCMS scores. The MAGE paper reports 53.51% traveler progress and 15.19% full-group success in a separate experiment.

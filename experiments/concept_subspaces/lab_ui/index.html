@@ -1,34 +1,55 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Concept Memory Lab</title>
-  <link rel="stylesheet" href="/lab.css?v=6">
-  <script defer src="/memory.js?v=6"></script>
-  <script defer src="/lab.js?v=17"></script>
+  <title>PCMS Memory Lab</title>
+  <link rel="stylesheet" href="/lab.css?v=17">
+  <script defer src="/memory.js?v=17"></script>
+  <script defer src="/lab.js?v=53"></script>
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><h1>Concept Memory Lab</h1></div>
-    <div class="model"><span class="status-dot"></span>Polza <span class="divider"></span><code>qwen/qwen3.6-27b</code></div>
-  </header>
-
-  <main class="workbench">
-    <aside class="run-panel">
-      <div class="panel-heading"><h2>Runs</h2><button id="new-run" class="primary">＋ New run</button></div>
-      <nav id="run-list" aria-label="Experiment runs"></nav>
-    </aside>
-
-    <section class="workspace" aria-label="Selected experiment">
-      <section class="run-head">
-        <div class="run-identity"><h2 id="run-title">Select a run</h2><span class="pill" id="run-status">Ready</span></div>
-        <div id="run-summary" class="subtle">Inspect an existing run or launch a paused worker.</div>
-        <div id="run-eta" class="run-eta" hidden></div>
+  <a class="skip" href="#workspace">Skip to experiment</a>
+  <aside class="sidebar" id="sidebar" aria-label="Lab navigation">
+    <div class="brand">
+      <svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M2 9 15 2l13 7-13 7zM2 15l3.5-1.9 9.5 5.2 9.5-5.2L28 15l-13 7zM2 21l3.5-1.9 9.5 5.2 9.5-5.2L28 21l-13 7z"/></svg>
+      <h1>PCMS <span>Lab</span></h1>
+      <button id="close-nav" class="quiet" aria-label="Close navigation"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+    </div>
+    <button id="new-run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New run</button>
+    <nav class="tabs" aria-label="Run views">
+      <button id="results-tab" class="tab selected" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m8 10V4m8 16v-7"/></svg>Overview</button>
+      <button id="outcomes-tab" class="tab" aria-pressed="false" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 17l2.5 2.5L21 14"/></svg>Outcomes</button>
+      <button id="timeline-tab" class="tab" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Timeline</button>
+      <button id="memory-tab" class="tab" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5z M3 12l9 4.5 9-4.5 M3 16l9 4.5 9-4.5"/></svg>Memory</button>
+      <button id="files-tab" class="tab" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg>Artifacts</button>
+      <button id="manifest-tab" class="tab" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9M8 4v4h4V4z M14 10v4h4v-4z M7 16v4h4v-4z"/></svg>Run settings</button>
+    </nav>
+    <section class="recent">
+      <h2>Recent runs</h2>
+      <nav id="recent-runs" aria-label="Other recent runs"></nav>
+      <button id="choose-run" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6M12 7v5l3 2"/></svg>Run history<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </section>
+    <button id="theme" class="quiet"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1"/></svg>Light mode</button>
+  </aside>
+  <button id="scrim" tabindex="-1" aria-label="Dismiss navigation" hidden></button>
+  <dialog id="history" aria-labelledby="history-title">
+    <div class="dialog-head"><h2 id="history-title">Run history</h2><button id="close-history" class="quiet" aria-label="Close run history"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+    <input type="search" id="filter-runs" placeholder="Search runs by name, date, status or ID…" aria-label="Search runs" autofocus>
+    <nav id="run-list" aria-label="Experiment runs"></nav>
+  </dialog>
+  <main class="workspace" id="workspace" tabindex="-1" aria-label="Selected experiment">
+      <header class="run-head">
+        <button id="open-nav" class="quiet" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+        <div class="run-identity">
+          <div class="title-line"><h2 id="run-title"></h2><span id="run-status"></span></div>
+          <div class="run-context"><span id="run-summary"></span><span id="model"></span></div>
+        </div>
+        <div id="run-eta" hidden></div>
         <div id="control-bar" class="control-bar" hidden>
-          <button id="resume" class="primary">▶ Resume</button>
-          <button id="pause">Ⅱ Pause</button>
-          <button id="step">↦ Step once</button>
+          <button id="resume" class="primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8Z"/></svg>Resume</button>
+          <button id="pause" class="primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>Pause</button>
+          <button id="step"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 11 7-11 7zM20 5v14"/></svg>Step once</button>
           <div class="breakpoint">
             <select id="breakpoint" aria-label="Breakpoint">
               <option value="model">Model request</option>
@@ -40,27 +61,19 @@
             </select>
             <button id="run-to">Run to</button>
           </div>
-          <button id="stop" class="stop">■ Stop</button>
+          <button id="stop" class="stop"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5Z"/></svg>Stop</button>
           <button id="terminate" class="quiet">Force stop</button>
         </div>
-      </section>
-
+      </header>
       <div id="notice" role="status" hidden></div>
-      <div class="tabs" aria-label="Run views">
-        <button id="timeline-tab" class="tab selected" aria-pressed="true">Timeline</button>
-        <button id="results-tab" class="tab" aria-pressed="false">Results</button>
-        <button id="memory-tab" class="tab" aria-pressed="false">Memory</button>
-        <button id="files-tab" class="tab" aria-pressed="false">Artifacts</button>
-        <button id="manifest-tab" class="tab" aria-pressed="false">Run settings</button>
-        <div id="metrics" class="metrics" aria-live="off"></div>
-      </div>
-
+      <div id="loading" aria-label="Loading experiment" role="status"><div></div><div></div><div></div></div>
+      <section id="outcomes" class="detail-scroll" aria-label="Outcome matrix" hidden></section>
       <section id="results" class="detail-scroll" aria-label="Run results" hidden></section>
       <section id="memory" class="detail-scroll" aria-label="Memory replay" hidden>
         <div class="memory-controls">
           <label>Case <select id="memory-case"></select></label>
-          <button id="memory-prev" aria-label="Previous memory step">←</button>
-          <button id="memory-next" aria-label="Next memory step">→</button>
+          <button id="memory-prev" aria-label="Previous memory step"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button id="memory-next" aria-label="Next memory step"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
           <input id="memory-slider" type="range" min="0" max="0" value="0" aria-label="Memory replay step">
           <select id="memory-jump" aria-label="Jump to memory event"><option value="">Jump to…</option></select>
           <label><input id="memory-follow" type="checkbox" checked> Follow latest</label>
@@ -69,10 +82,11 @@
         <div id="memory-body"></div>
       </section>
 
-      <section id="timeline" class="split" aria-label="Timeline">
+      <section id="timeline" class="split" aria-label="Timeline" hidden>
         <div class="list-pane">
+          <div class="pane-heading"><h3>Events</h3><label><input id="follow" type="checkbox" checked> Follow live</label></div>
           <div class="list-tools">
-            <input id="search" type="search" aria-label="Filter timeline" placeholder="Filter events…">
+            <input id="search" type="search" aria-label="Filter timeline" placeholder="Filter events">
             <select id="kind" aria-label="Event type">
               <option value="">All events</option>
               <option value="checkpoint">Checkpoints</option>
@@ -92,17 +106,18 @@
               <option value="run">Run lifecycle</option>
             </select>
           </div>
-          <div class="list-meta"><span id="event-count">0 events</span><label><input id="follow" type="checkbox" checked> Follow live</label></div>
+          <div class="list-meta"><span id="event-count">0 events</span></div>
           <div id="events" class="scroll-list" aria-label="Events"></div>
         </div>
         <article class="inspector" aria-label="Event inspector">
           <div class="inspector-head"><h3 id="detail-title">Event inspector</h3><div><button id="raw" class="quiet" hidden>Raw JSON</button><button id="copy-event" hidden>Copy</button></div></div>
           <div id="detail" class="detail-scroll empty">Select an event to inspect its full contents.</div>
+          <div id="metrics" class="metrics" aria-live="off"></div>
         </article>
       </section>
 
       <section id="files" class="split" aria-label="Run artifacts" hidden>
-        <div class="list-pane"><div class="list-meta">Recorded files</div><div id="file-list" class="scroll-list"></div></div>
+        <div class="list-pane"><div class="pane-heading"><h3>Recorded files</h3><span id="file-count" class="subtle"></span></div><div class="list-tools"><input id="filter-files" type="search" aria-label="Filter files" placeholder="Find a file"></div><div id="file-list" class="scroll-list"></div></div>
         <article class="inspector">
           <div class="inspector-head"><h3 id="file-title">Artifact inspector</h3><div><button id="older" hidden>Older</button><button id="latest" hidden>Latest</button><button id="copy-file" hidden>Copy</button></div></div>
           <div id="file-detail" class="detail-scroll empty">Select an artifact to inspect its contents.</div>
@@ -110,15 +125,14 @@
       </section>
 
       <section id="manifest" class="detail-scroll" aria-label="Run settings" hidden></section>
-    </section>
   </main>
 
-  <dialog id="setup">
+  <dialog id="setup" aria-label="New experiment">
     <form id="launch-form">
-      <div class="dialog-head"><h2>New experiment</h2><button id="close-setup" type="button" class="quiet" aria-label="Close">✕</button></div>
-      <label class="field">Experiment<select name="experiment" id="experiment"><option value="shopping">Task 24 · Shopping retrieval</option><option value="travel">Travel · Confirmation and revision</option><option value="paired">Travel · MAGE vs. standalone PCMS</option><option value="benchmark">Travel · Full benchmark</option></select></label>
+      <div class="dialog-head"><h2>New experiment</h2><button id="close-setup" type="button" class="quiet" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+      <label class="field">Experiment<select name="experiment" id="experiment"><option value="shopping">Shopping retrieval (task 24)</option><option value="webshop">WebShopping pilot</option><option value="travel">Travel confirmation and revision</option><option value="paired">Travel comparison with MAGE</option><option value="benchmark">Full travel benchmark</option></select></label>
       <p id="experiment-description" class="subtle"></p>
-      <label class="field">Memory token ceiling<input type="number" name="memory_tokens" min="1" max="4096" value="192" required></label>
+      <label class="field" id="memory-budget-field">Memory token ceiling<input type="number" name="memory_tokens" min="1" max="4096" value="192" required></label>
       <fieldset id="paired-fields" hidden>
         <div id="group-fields">
           <label class="field">Development group<select name="group" id="groups"></select></label>
@@ -140,7 +154,7 @@
         <label class="field">Action limit per traveler<input type="number" name="max_steps" min="1" max="100" value="40"></label>
         <label class="check"><input type="checkbox" name="thinking" checked> Enable actor reasoning in both arms</label>
       </fieldset>
-      <p class="subtle">The worker starts paused before any model request. Resume and Step can incur Polza charges.</p>
+      <p class="subtle" id="launch-note">The worker starts paused before any model request. Resume and Step can incur Polza charges.</p>
       <p id="launch-error" class="error" role="alert" hidden></p>
       <div class="dialog-actions"><button id="cancel-setup" type="button">Cancel</button><button class="primary" id="launch" type="submit">Start paused</button></div>
     </form>
